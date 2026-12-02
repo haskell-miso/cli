@@ -474,17 +474,20 @@ miso version
 miso --version
 ```
 
-Prints `miso VERSION (MicroHs VERSION)`.
+Prints `miso VERSION (MicroHs VERSION)`.  On a terminal, `miso --version`
+shows the logo, a bowl of ramen, above it.
 
 ### miso help
 
 ```
 miso help
 miso --help
+miso -h
 miso
 ```
 
-Prints the commands.  An unknown command prints them too, and fails.
+Prints the commands, under the logo when the output is a terminal.  An
+unknown command prints them too (without the logo), and fails.
 
 `miso COMMAND --help` (or `-h`) prints the usage of that command, and does
 not run it.  For `run` and `test`, which give their arguments to the

@@ -72,7 +72,7 @@ project read `miso.yml` in the current directory (not in a parent).
 | `miso upgrade [VERSION]` | install the latest release (or `VERSION`) in place |
 | `miso uninstall [--yes]` | remove miso's files: in `$MISO_HOME` (packages, caches; the caches only when the folder holds nothing else) and the tool where `install.sh` put it (not one installed with nix). It shows what it removes and asks first; without a terminal it needs `--yes`. It lists the lines of your shell files that add miso to `PATH` (it does not edit them) |
 | `miso version` | the version of miso and of MicroHs (also `--version`) |
-| `miso help` | the commands (also `--help`, or no command) |
+| `miso help` | the commands (also `--help`, `-h`, or no command) |
 | `miso mhs ARGS` / `miso mcabal ARGS` | the MicroHs compiler, and MicroCabal |
 
 Output is colored on a terminal; set `NO_COLOR=1` to turn that off.

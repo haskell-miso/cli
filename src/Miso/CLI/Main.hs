@@ -26,6 +26,7 @@ import Miso.CLI.Config
 import Miso.CLI.Deps
 import Miso.CLI.Docs (docs)
 import Miso.CLI.Doctor (doctor)
+import Miso.CLI.Logo (printLogo)
 import Miso.CLI.Serve (dev, serve, watch)
 import Miso.CLI.Templates (licenseText, templateNames, templates)
 import Miso.CLI.Util
@@ -103,10 +104,11 @@ main' = do
     ["upgrade"]        -> upgrade Nothing
     ["upgrade", v]     -> upgrade (Just v)
     ["version"]        -> printVersion
-    ["--version"]      -> printVersion
-    ["help"]           -> usage
-    ["--help"]         -> usage
-    []                 -> usage
+    ["--version"]      -> printLogo >> printVersion
+    ["help"]           -> printLogo >> usage
+    ["--help"]         -> printLogo >> usage
+    ["-h"]             -> printLogo >> usage
+    []                 -> printLogo >> usage
     _                  -> usage >> failWith ("unknown command: miso " ++ unwords args)
 
 -- | The commands, in the sections of miso help: the command as typed,
