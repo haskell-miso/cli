@@ -111,6 +111,13 @@ if [ -n "$windows" ]; then
   sed -e 's/^#if defined(__linux__)$/#if defined(__linux__) || defined(__CYGWIN__)/' "$extra" > "$extra.tmp"
   mv "$extra.tmp" "$extra"
   grep -q '^#if defined(__linux__) || defined(__CYGWIN__)$' "$extra" || { echo "could not patch get_executable_path in $extra" >&2; exit 1; }
+  # The x86-64 assembly evaluator is written for ELF (System V); it is left
+  # out for _WIN32, but MSYS2's gcc (Cygwin, PE/COFF) does not define that,
+  # and its assembler rejects the ELF directives.  Use the C evaluator.
+  defs=$mhssrc/src/runtime/eval_asm_defs.h
+  sed -e 's/(defined(__x86_64__) \&\& !defined(_WIN32))/(defined(__x86_64__) \&\& !defined(_WIN32) \&\& !defined(__CYGWIN__))/' "$defs" > "$defs.tmp"
+  mv "$defs.tmp" "$defs"
+  grep -q '!defined(_WIN32) && !defined(__CYGWIN__)' "$defs" || { echo "could not patch HAS_ASM in $defs" >&2; exit 1; }
 fi
 (cd "$mhssrc" && make CONF=$conf bin/mhs libexec/cpphs bin/mcabal)
 export CABALDIR=$prefix HOME=$work/home
