@@ -112,17 +112,18 @@ if [ -n "$windows" ]; then
   mv "$extra.tmp" "$extra"
   grep -q '^#if defined(__linux__) || defined(__CYGWIN__)$' "$extra" || { echo "could not patch get_executable_path in $extra" >&2; exit 1; }
 fi
-(cd "$mhssrc" && make CONF=$conf bin/mhs bin/cpphs bin/mcabal)
+(cd "$mhssrc" && make CONF=$conf bin/mhs libexec/cpphs bin/mcabal)
 export CABALDIR=$prefix HOME=$work/home
 mkdir -p "$HOME"
 (cd "$mhssrc" && make CONF=$conf MCABAL="$prefix" install)
 if [ -n "$windows" ]; then
   # With the unix configuration the installer copies bin/mhs (gcc's
   # bin/mhs.exe, which MSYS2 also finds without the .exe) to bin/mhs,
-  # without .exe; give the installed programs their .exe back.
-  for b in mhs cpphs mcabal; do
-    if [ ! -f "$prefix/bin/$b.exe" ]; then
-      mv "$prefix/bin/$b" "$prefix/bin/$b.exe"
+  # without .exe; give the installed programs their .exe back.  (cpphs is
+  # in libexec, next to bin, where mhs looks for it.)
+  for b in bin/mhs libexec/cpphs bin/mcabal; do
+    if [ ! -f "$prefix/$b.exe" ]; then
+      mv "$prefix/$b" "$prefix/$b.exe"
     fi
   done
 fi
