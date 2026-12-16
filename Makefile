@@ -32,13 +32,13 @@ build/gen/Miso/CLI/DocsViewer.hs: scripts/embed.sh $(addprefix docs-viewer/,$(VI
 	scripts/embed.sh $@ docs-viewer $(VIEWER)
 
 build/miso$(EXE): build/miso.c cbits/serve.c cbits/serve.h
-	$(CC) $(CFLAGS) -w -I$(RTS) -I$(RTS)/$(CONF) -Icbits $(RTS)/main.c $(RTS)/eval.c build/miso.c cbits/serve.c -lm $(LIBS) $(LDFLAGS) -o build/miso$(EXE)
+	$(CC) $(CFLAGS) -w -I$(RTS) -I$(RTS)/$(CONF) -Icbits $(RTS)/main.c $(RTS)/eval.c $(RTS)/eval_asm.S build/miso.c cbits/serve.c -lm -pthread $(LIBS) $(LDFLAGS) -o build/miso$(EXE)
 
 # cpphs, which mhs runs on modules with CPP.  It is a separate program (it
 # has its own main and combinators), shipped next to miso in bin/.
 build/cpphs$(EXE): $(MHSSRC)/generated/cpphs.c
 	@mkdir -p build
-	$(CC) $(CFLAGS) -w -I$(RTS) -I$(RTS)/$(CONF) $(RTS)/main.c $(RTS)/eval.c $(MHSSRC)/generated/cpphs.c -lm $(LDFLAGS) -o build/cpphs$(EXE)
+	$(CC) $(CFLAGS) -w -I$(RTS) -I$(RTS)/$(CONF) $(RTS)/main.c $(RTS)/eval.c $(RTS)/eval_asm.S $(MHSSRC)/generated/cpphs.c -lm -pthread $(LDFLAGS) -o build/cpphs$(EXE)
 
 clean:
 	rm -rf build .mhscache
