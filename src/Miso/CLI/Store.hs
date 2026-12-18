@@ -329,7 +329,8 @@ pkgSums db = do
     pure (f, maybe "" (unwords . take 2 . words) out)
 
 -- | Remove the other versions of a package from a package database (and the
--- module files that name them), before installing one.
+-- module files that name them), before installing one; with version "",
+-- every version.
 removeOtherVersions :: FilePath -> String -> String -> IO ()
 removeOtherVersions db n v = do
   let dir = db ++ "/packages"
