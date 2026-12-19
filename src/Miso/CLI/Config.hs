@@ -450,7 +450,7 @@ dep (Map kvs) = do
   git <- opt "git"
   path <- opt "path"
   rev <- opt "rev"
-  flags <- opt "flags"
+  flags <- fmap plusless <$> opt "flags"
   ver <- opt "version"
   mapM_ known (map fst kvs)
   case (git, path) of
@@ -462,6 +462,9 @@ dep (Map kvs) = do
     _ -> Right (Dep name git path rev flags ver)
   where
     opt k = maybe (Right Nothing) (fmap Just . str) (lookup k kvs)
+    -- cabal turns a flag on with +NAME or NAME; mcabal reads only NAME
+    -- (+NAME would be a flag named "+NAME")
+    plusless = unwords . map (\w -> case w of { '+' : n -> n; _ -> w }) . words
     known k | k `elem` ["name", "git", "path", "rev", "flags", "version"] = Right ()
             | otherwise = Left ("miso.yml: unknown dependency field " ++ k)
 dep v = Left ("miso.yml: bad dependency " ++ show v)

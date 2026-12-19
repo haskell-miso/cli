@@ -247,7 +247,9 @@ installLocked _ db _ tool replaced items _ = do
           what = depName d ++ ver
       fromCache <- case k of
         Stored sid keyLines -> do
-          maybe (pure ()) (\v -> removeOtherVersions db (nameOf u) v) (unitVersion u)
+          -- every version, this one too: one built with other flags has
+          -- files this build does not (fromStore copies over what is there)
+          removeOtherVersions db (nameOf u) ""
           got <- fromStore db sid
           when got $ info ("Installing " ++ what ++ " (built already, from the store)")
           -- the release's miso, built against the tool's packages
@@ -264,7 +266,7 @@ installLocked _ db _ tool replaced items _ = do
         info $ case uTool u of
           Just _ -> "Building " ++ what ++ " again from its source, against " ++ intercalate ", " replacedNames ++ " of miso.yml"
           Nothing -> "Installing " ++ depName d ++ maybe "" (" from " ++) (uWhere u) ++ ver
-        maybe (pure ()) (\v -> removeOtherVersions db (nameOf u) v) (unitVersion u)
+        removeOtherVersions db (nameOf u) ""
         before <- pkgSums db
         installUnit u
         after <- pkgSums db
@@ -309,16 +311,18 @@ unitKey planned toolIds u ds = do
           Just t -> Right t
           Nothing -> Right ("mhs:" ++ n)
       local = [ n | n <- ds, Just (NotStored _) <- [lookup n planned] ]
+      -- (the keys of local packages have the flags too, when there are any)
+      withFlags = maybe "" (" flags: " ++) (depFlags d)
       common = [ "flags: " ++ maybe "" id (depFlags d), "mhs: " ++ mhsVersion ]
                ++ [ "needs: " ++ n ++ " " ++ k | n <- sort ds, Right k <- [depKey n] ]
   case (uLocked u, uTool u, uDir u) of
     _ | isLocal d -> do
           let dir = maybe "" id (depPath d)
           h <- sha256Tree dir
-          pure (NotStored ("path " ++ dir ++ " " ++ h))
+          pure (NotStored ("path " ++ dir ++ " " ++ h ++ withFlags))
     -- built against a local package: again when that changes
     _ | not (null local) ->
-          pure (NotStored (unwords (depName d : "against" : [ keyStamp k | n <- local, Just k <- [lookup n planned] ])))
+          pure (NotStored (unwords (depName d : "against" : [ keyStamp k | n <- local, Just k <- [lookup n planned] ]) ++ withFlags))
     (Just (LockedHackage n v h), _, _) -> stored n v (["hackage: " ++ n ++ " " ++ v ++ " " ++ h] ++ common)
     (Just (LockedGit n repo _ c v), _, _) -> stored n (maybe (take 7 c) id v) (["git: " ++ n ++ " " ++ repo ++ " " ++ c] ++ common)
     (_, Just b, _) -> do

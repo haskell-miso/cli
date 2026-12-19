@@ -187,6 +187,44 @@ sed -e 's/he,llo/hi,there/' ../greet/src/Greet.hs > ../greet/src/Greet.hs.new &&
 miso run > greet2.log 2>&1 || { echo "smoke test: the changed greet library did not build" >&2; cat greet2.log >&2; exit 1; }
 [ "$(tail -1 greet2.log | tr -d '\r')" = hithere ] || { echo "smoke test: the change to the greet library was not picked up" >&2; cat greet2.log >&2; exit 1; }
 [ ! -e ../greet/greet.cabal ] || { echo "smoke test: miso wrote a .cabal file into the dependency's folder" >&2; exit 1; }
+# a dependency's cabal flags: +NAME turns a flag on, as in cabal; and with
+# other flags the package is installed again without the files of the old
+# build (here the js-sources a flag picks, as miso's native flag does)
+cd "$tmp"
+mkdir -p flagged/src flagged/js
+cat > flagged/flagged.cabal <<'CABAL'
+cabal-version: 2.4
+name: flagged
+version: 0.1.0
+build-type: Simple
+flag loud
+  default: False
+  manual: True
+library
+  exposed-modules: Flagged
+  hs-source-dirs: src
+  build-depends: base
+  default-language: Haskell2010
+  if flag(loud)
+    cpp-options: -DLOUD
+    js-sources: js/loud.js
+  else
+    js-sources: js/quiet.js
+CABAL
+printf '{-# LANGUAGE CPP #-}\nmodule Flagged (word) where\nword :: String\n#ifdef LOUD\nword = "LOUD"\n#else\nword = "quiet"\n#endif\n' > flagged/src/Flagged.hs
+echo '// loud' > flagged/js/loud.js
+echo '// quiet' > flagged/js/quiet.js
+miso new useflagged > /dev/null
+cd useflagged
+printf 'import Flagged (word)\nmain :: IO ()\nmain = putStrLn word\n' > app/Main.hs
+for flag in +loud -loud; do
+  printf 'name: useflagged\nversion: 0.1.0\nmain: Main\nsource-dirs: [app]\ntarget: native\ndependencies:\n  - name: flagged\n    path: ../flagged\n    flags: %s\n' "$flag" > miso.yml
+  miso run > flagged.log 2>&1 || { echo "smoke test: a dependency with flags: $flag did not build" >&2; cat flagged.log >&2; exit 1; }
+  case $flag in +loud) want=LOUD js=loud.js ;; *) want=quiet js=quiet.js ;; esac
+  [ "$(tail -1 flagged.log | tr -d '\r')" = $want ] || { echo "smoke test: with flags: $flag expected $want" >&2; cat flagged.log >&2; exit 1; }
+  jsbits=$(ls .miso/mcabal/mhs-*/packages/flagged-0.1.0/jsbits)
+  [ "$jsbits" = $js ] || { echo "smoke test: with flags: $flag the package has jsbits $jsbits, not $js alone" >&2; exit 1; }
+done
 # extra-libraries: a C library linked into a native program (zlib, where
 # the C compiler has it); mhs puts -l before the program's C file, which
 # GNU ld ignores unless told otherwise
