@@ -12,6 +12,8 @@ module Miso.CLI.Build
   , emccTargets
   , emsdk
   , checkEmcc
+  , needNode
+  , nodejs
   ) where
 
 import Control.Concurrent (threadDelay)
@@ -23,6 +25,7 @@ import qualified System.Info as Info
 
 import Miso.CLI.Color
 import Miso.CLI.Config
+import Miso.CLI.Lock (sha256File)
 import Miso.CLI.Progress
 import Miso.CLI.Util
 import MicroHs.Compile (mhsVersion)
@@ -171,7 +174,7 @@ programArgs devBuild cfg exe out = do
 
 -- | The mhs targets that compile with emcc (see mhs.conf).
 emccTargets :: [String]
-emccTargets = ["browser", "browser_js", "browser_rts", "emscripten", "emscripten_js", "emscripten_web"]
+emccTargets = ["browser", "browser_js", "browser_rts", "emscripten", "emscripten_js", "emscripten_web", "lynx"]
 
 emsdk :: String
 emsdk = "https://emscripten.org/docs/getting_started/downloads.html"
@@ -186,8 +189,9 @@ checkEmcc :: Bool -> [Executable] -> IO ()
 checkEmcc devBuild exes = do
   loader <- rtsLoader
   cached <- builtRuntimes
-  forM_ exes $ \exe ->
+  forM_ exes $ \exe -> do
     unless (devBuild && exeTarget exe == Just "browser" && loader /= Nothing && cached) (needEmcc exe)
+    when (isLynx exe) (needNode exe)
 
 -- | Whether $MISO_HOME/rts has a runtime that devComb built for this mhs.
 builtRuntimes :: IO Bool
@@ -206,10 +210,23 @@ needEmcc exe = case exeTarget exe of
                           ++ emsdk ++ " (miso doctor checks the tools)")
   _ -> pure ()
 
+nodejs :: String
+nodejs = "https://nodejs.org"
+
+-- | Stop when a Lynx program's bundler cannot run: Lynx's rspeedy, which
+-- runs on Node.js (and npm installs it).
+needNode :: Executable -> IO ()
+needNode exe = do
+  ok <- and <$> mapM have ["node", "npm"]
+  unless ok $ failWith (exeName exe ++ " has target: lynx, whose bundler (Lynx's rspeedy) needs Node.js (node and npm), and it is not installed: "
+                        ++ nodejs ++ " (miso doctor checks the tools)")
+
 -- | Build a program, and return the output file.  A browser program is
 -- public/index.js, next to a copy of its static dir, or with several
--- browser programs, public/NAME/index.js.
+-- browser programs, public/NAME/index.js.  A Lynx program is
+-- dist/main.lynx.bundle (buildLynx).
 buildProgram :: Bool -> Config -> Executable -> IO FilePath
+buildProgram devBuild cfg exe | isLynx exe = buildLynx devBuild cfg exe
 buildProgram devBuild cfg exe = do
   let nat = isNative exe
       web = webDir cfg exe
@@ -231,6 +248,43 @@ buildProgram devBuild cfg exe = do
       pure took
   success ("Built " ++ outFile ++ maybe "" (" in " ++) took)
   pure outFile
+
+-- | Build a Lynx program: mhs makes its JavaScript, .miso/lynx/index.js,
+-- which Lynx's bundler, rspeedy, makes into dist/main.lynx.bundle (with
+-- package.json and lynx.config.mjs, from miso new --template lynx); the
+-- first build installs rspeedy (npm install).  The bundle, and its sha256,
+-- are copied into the project's apps: ios/, android/, harmony/.
+buildLynx :: Bool -> Config -> Executable -> IO FilePath
+buildLynx devBuild cfg exe = do
+  hasConfig <- and <$> mapM doesFileExist ["package.json", "lynx.config.mjs"]
+  unless hasConfig $
+    failWith (exeName exe ++ " has target: lynx, whose bundler needs package.json and lynx.config.mjs (miso new --template lynx makes them)")
+  let js = ".miso/lynx/index.js"
+      bundle = "dist/main.lynx.bundle"
+  args <- programArgs devBuild cfg exe (Just js)
+  createDirectoryIfMissing True ".miso/lynx"
+  took <- runMhs ("Building " ++ cfgName cfg ++ " " ++ cfgVersion cfg ++ (if exeName exe == cfgName cfg then "" else " (" ++ exeName exe ++ ")")) args
+  modules <- doesDirectoryExist "node_modules"
+  unless modules $ do
+    step "installing Lynx's bundler (npm install, once)"
+    run "npm install --no-audit --no-fund"
+  step "bundling it with rspeedy"
+  run "npx --no-install rspeedy build"
+  h <- sha256File bundle
+  writeFile (bundle ++ ".sha256") (h ++ "  main.lynx.bundle\n")
+  -- where each app loads it from (and the sha256 the Android app checks)
+  let apps = [ ("android", "android/app/src/main/assets", True)
+             , ("ios", "ios/Resource", False)
+             , ("harmony", "harmony/entry/src/main/resources/rawfile", True) ]
+  copied <- fmap concat $ forM apps $ \(app, dir, sha) -> do
+    there <- doesDirectoryExist app
+    if not there then pure [] else do
+      createDirectoryIfMissing True dir
+      run ("cp " ++ unwords (map quote (bundle : [ bundle ++ ".sha256" | sha ])) ++ " " ++ quote dir ++ "/")
+      pure [app ++ "/"]
+  success ("Built " ++ bundle ++ maybe "" (\t -> " (mhs: " ++ t ++ ")") took
+           ++ (if null copied then "" else ", copied into " ++ intercalate ", " copied))
+  pure bundle
 
 -- | Run mhs.  On a terminal its output goes to the build log, and the
 -- build is shown as it runs (Miso.CLI.Progress), then what mhs said

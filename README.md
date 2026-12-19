@@ -48,7 +48,7 @@ project read `miso.yml` in the current directory (not in a parent).
 
 | command | |
 |---|---|
-| `miso new NAME [--template T]` | a new project in the directory NAME (which must not exist), from a template (default counter); `miso templates` lists them (counter, router, canvas). `miso new --template T NAME` works too |
+| `miso new NAME [--template T]` | a new project in the directory NAME (which must not exist), from a template (default counter); `miso templates` lists them (counter, router, canvas, lynx: for iOS, Android and HarmonyOS). `miso new --template T NAME` works too |
 | `miso init` | make the current directory a project. On a terminal it asks for the name (default: the directory's), version, synopsis, author (from git), license and template, one at a time; `--name`, `--version`, `--synopsis`, `--author`, `--license` and `--template` answer them, and `--yes` (or input that is not a terminal) takes the defaults. It writes the template's files that are not there yet (a `.gitignore` gets the lines it lacks), and a `LICENSE` for BSD-3-Clause, BSD-2-Clause and MIT; license `none` writes no `license:`. It fails where there is a `miso.yml` already |
 | `miso build [NAME...]` | install missing dependencies, type check the library, and build every program of `miso.yml` (or only the programs named, without the library). It checks for emcc first when a program needs it. On a terminal it shows the last lines of the build as it runs, as `miso dev` does, then what mhs said (warnings, or the error; the whole log is `.miso-build.log`) |
 | `miso run [NAME] [ARGS]` | build and run a program (`target: native`; the first one, or NAME) |
@@ -102,7 +102,8 @@ license: BSD-3-Clause      # optional: an SPDX id
 main: Main                 # the main module (default Main)
 source-dirs: [app]         # default [app]
 target: browser            # browser (WebAssembly) or browser_js (JavaScript), which
-                           # need emcc; or native (the default)
+                           # need emcc; lynx (iOS, Android, HarmonyOS), which needs
+                           # emcc and node; or native (the default)
 mhs-options: []            # passed to mhs
 dependencies:
   - split                  # from Hackage (Stackage), with mcabal
@@ -430,6 +431,10 @@ On Windows miso runs in [MSYS2](https://www.msys2.org) (an MSYS2 shell:
 - A C compiler (`cc`): mhs compiles programs to C.
 - For the browser targets (`browser`, `browser_js`),
   [emscripten](https://emscripten.org) (`emcc`).
+- For `target: lynx` (the `lynx` template), emcc and
+  [Node.js](https://nodejs.org) (`node` and `npm`, for Lynx's bundler), and
+  the SDKs of the apps: Xcode, xcodegen and CocoaPods (iOS), JDK 17 and the
+  Android SDK (Android), DevEco Studio's command-line tools (HarmonyOS).
 - `curl`, `tar`, `sha256sum` or `shasum` (to check downloads), and `git`
   (for git dependencies).
 - [hlint](https://github.com/ndmitchell/hlint), for `miso lint` only.
