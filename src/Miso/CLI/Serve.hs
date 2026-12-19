@@ -60,12 +60,15 @@ dev :: Maybe Int -> Maybe String -> Config -> IO ()
 dev mport mname cfg = do
   exe <- case mname of
     Just n -> either failWith pure (findProgram cfg n)
-    Nothing -> case filter (not . isNative) (cfgExecutables cfg) of
+    -- (a browser program; or a Lynx one, which it says is not for miso dev)
+    Nothing -> case filter (\e -> not (isNative e || isLynx e)) (cfgExecutables cfg) ++ filter isLynx (cfgExecutables cfg) of
       e : _ -> pure e
       [] | null (cfgExecutables cfg) -> failWith (noProgram cfg "nothing to serve")
          | otherwise -> failWith "miso dev is for browser targets (target: browser in miso.yml)"
   when (isNative exe) $
     failWith (exeName exe ++ " is a native program; miso dev is for browser targets (target: browser in miso.yml)")
+  when (isLynx exe) $
+    failWith (exeName exe ++ " is a Lynx program; miso build makes its bundle (miso dev is for browser targets)")
   -- before serving: without emcc no build of it can work (unless a dev
   -- build's runtime was built already)
   checkEmcc True [exe]

@@ -19,6 +19,8 @@ cd "$tmp"
 fail() { echo "template test: $1" >&2; [ -f "${2:-}" ] && cat "$2" >&2; exit 1; }
 
 for template in $(miso templates | awk '$1 != "==>" { print $1 }'); do
+  # (scripts/lynx-test.sh builds the lynx template)
+  [ "$template" != lynx ] || continue
   for target in browser browser_js; do
     name=$template-$(echo "$target" | tr _ -)
     miso new "$name" --template "$template" > /dev/null

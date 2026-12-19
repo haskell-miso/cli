@@ -136,6 +136,14 @@ if [ -n "$windows" ]; then
 fi
 version=$(cd "$prefix" && ls -d mhs-* | head -1 | sed 's/^mhs-//')
 db=$prefix/mhs-$version
+# the lynx target (miso new --template lynx), which miso's nix/mhs/default.nix
+# adds to MicroHs's mhs.conf: its [lynx] section, as written there
+mhsconf=$db/packages/MicroHs-$version/data/mhs.conf
+[ -f "$mhsconf" ] || { echo "no mhs.conf at $mhsconf" >&2; exit 1; }
+awk '/<<.CONF.$/ { f = 1; next } /^ *CONF$/ { f = 0 } f { sub(/^ +/, ""); print }' \
+  "$work/src/miso/nix/mhs/default.nix" > "$work/lynx.conf"
+grep -q '^\[lynx\]$' "$work/lynx.conf" || { echo "no [lynx] section in miso's nix/mhs/default.nix" >&2; exit 1; }
+cat "$work/lynx.conf" >> "$mhsconf"
 # mcabal runs mhs from the PATH
 export PATH="$prefix/bin:$PATH"
 mhs=$prefix/bin/mhs$exe
@@ -203,6 +211,8 @@ rm -rf "$out"
 mkdir -p "$out/$name/bin"
 cp "build/miso$exe" "build/cpphs$exe" "$out/$name/bin/"
 cp -R "$db" "$out/$name/"
+# the iOS, Android and HarmonyOS apps of the lynx template
+sh scripts/lynx-apps.sh "$work/src/miso" "$out/$name"
 rm -f "$out/$name/mhs-$version/miso-installed"
 # what comes with the tool (miso list tells these from what users install)
 (cd "$out/$name/mhs-$version/packages" && ls *.pkg) > "$out/$name/mhs-$version/miso-bundled"

@@ -75,6 +75,13 @@ the package's name too: a letter, then letters, digits and `-`.
 | `.gitignore` | `public/`, `dist/`, `.miso/`, `.mhscache`, `.miso-build.log` |
 | `README.md` | a short README: how to build it |
 
+The `lynx` template is for iOS, Android and HarmonyOS: its `miso.yml` has
+`target: lynx` and depends on miso with its `native` flag on, and it has
+`package.json` and `lynx.config.mjs` (for Lynx's bundler, rspeedy) instead
+of `static/`, and the apps that load the bundle `miso build` makes: `ios/`,
+`android/` and `harmony/`, miso's `sample-app-native` hosts at the miso of
+this release.  Its README says how to build and run them.
+
 Fails when `NAME` exists already, or the template does not (it then lists
 the templates).
 
@@ -85,8 +92,9 @@ miso templates
 ```
 
 Lists the templates: `counter` (the smallest miso app, the default),
-`router` (pages with URLs, and links between them) and `canvas` (drawing on
-a canvas, driven by the model).
+`router` (pages with URLs, and links between them), `canvas` (drawing on
+a canvas, driven by the model) and `lynx` (a counter for iOS, Android and
+HarmonyOS, with [Lynx](https://lynxjs.org)).
 
 ### miso init
 
@@ -107,7 +115,7 @@ give, showing the default:
 | synopsis | none | anything |
 | author | `git config user.name` `<user.email>` | anything |
 | license | `BSD-3-Clause` | an SPDX id, or `none` |
-| template | `counter` | `counter`, `router`, `canvas` |
+| template | `counter` | `counter`, `router`, `canvas`, `lynx` |
 
 With `--yes`, or when the input is not a terminal, it takes the defaults
 without asking (and fails when a default is not accepted, e.g. a directory
@@ -136,11 +144,19 @@ Builds the project: type checks the library, if there is one (`mhs
 - A browser program (`browser`: WebAssembly, `browser_js`: JavaScript) is
   built to `public/index.js`, next to a copy of its `static-dir` (default
   `static/`); with several browser programs, each to `public/NAME/`.
+- A `lynx` program (iOS, Android and HarmonyOS, with Lynx) is built by mhs
+  to `.miso/lynx/index.js`, which Lynx's bundler, rspeedy, makes into
+  `dist/main.lynx.bundle` (with the project's `package.json` and
+  `lynx.config.mjs`; the first build runs `npm install`).  The bundle is
+  copied into the project's apps that are there (`android/`, `ios/`,
+  `harmony/`), with its sha256 (`main.lynx.bundle.sha256`) for Android and
+  HarmonyOS.
 - Tests are not built ([`miso test`](#miso-test) builds them).
 
 Before installing anything it checks that `emcc` is there when a program
 needs it (targets `browser`, `browser_js`, `browser_rts`, `emscripten`,
-`emscripten_js`, `emscripten_web`), and says where to get it.  On a
+`emscripten_js`, `emscripten_web`, `lynx`), and that `node` and `npm` are
+there for a `lynx` program, and says where to get them.  On a
 terminal it shows the build as it runs, then what mhs said (warnings, or
 the error); the whole log is `.miso-build.log`.
 
@@ -433,7 +449,8 @@ Checks the installation (the package database, `base`, miso, `cpphs`, that
 `emcc` runs on every build: the one `em-config NODE_JS` names, from
 `EM_NODE_JS` or the emscripten config, smoke-tested so `bun` counts too),
 and in a project, `miso.yml`, its programs and tests, source dirs, `emcc`
-and its JS runtime for its browser targets, `.miso/`, `path:`
+and its JS runtime for its browser targets, `node` and `npm` for its `lynx`
+programs, `.miso/`, `path:`
 dependencies, and `git` for git dependencies.
 It says how to fix each problem, and fails when it found one (`2 problems
 found`); a missing optional tool is a note, not a problem.

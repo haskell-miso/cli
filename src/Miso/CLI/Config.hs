@@ -64,6 +64,7 @@ module Miso.CLI.Config
   , Dep (..)
   , allDeps
   , isNative
+  , isLynx
   , programDirs
   , programOptions
   , webDir
@@ -149,6 +150,10 @@ native kvs =
 -- | A program for this machine, rather than for a browser.
 isNative :: Executable -> Bool
 isNative e = maybe True (== "native") (exeTarget e)
+
+-- | A program for Lynx (iOS, Android, HarmonyOS), which miso build bundles.
+isLynx :: Executable -> Bool
+isLynx e = exeTarget e == Just "lynx"
 
 -- | The dependencies of the project and of all its components.
 allDeps :: Config -> [Dep]

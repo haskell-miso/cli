@@ -27,7 +27,7 @@ import Miso.CLI.Deps
 import Miso.CLI.Docs (docs)
 import Miso.CLI.Doctor (doctor)
 import Miso.CLI.Serve (dev, serve, watch)
-import Miso.CLI.Templates (licenseText, templateNames, templates)
+import Miso.CLI.Templates (licenseText, templateHosts, templateNames, templates)
 import Miso.CLI.Util
 
 -- Exit with the code of an ExitCode exception (from mhs, mcabal, or us);
@@ -244,6 +244,7 @@ runProgram as cfg = do
            e : _ -> pure (e, as)
            [] | null (cfgExecutables cfg) -> failWith (noProgram cfg "nothing to run")
               | otherwise -> failWith "miso run runs native programs; use miso dev or miso serve for a browser target"
+  when (isLynx exe) $ failWith (exeName exe ++ " is a Lynx program; miso run runs native programs (miso build makes its bundle)")
   unless (isNative exe) $ failWith (exeName exe ++ " is for a browser; miso run runs native programs (miso dev serves it)")
   installDeps cfg
   out <- buildProgram False cfg exe
@@ -469,6 +470,7 @@ new template name = do
   unless (packageName name) $
     failWith ("miso new " ++ name ++ ": a project's name is a letter, then letters, digits and - (miso new --help)")
   files <- maybe (listTemplates >> failWith ("no template " ++ template)) pure (templates template name)
+  hosts <- hostDirs template
   exists <- doesDirectoryExist name
   when exists $ failWith (name ++ " already exists")
   info ("Creating " ++ name ++ " (" ++ template ++ ")")
@@ -477,7 +479,28 @@ new template name = do
     createDirectoryIfMissing True (parent file)
     writeFile file contents
     step file
-  success ("Created " ++ name ++ ": cd " ++ name ++ " && miso dev")
+  copyHosts hosts name
+  success ("Created " ++ name ++ ": cd " ++ name ++ " && " ++ (if null hosts then "miso dev" else "miso build"))
+
+-- | The directories of the release a template copies (Miso.CLI.Templates):
+-- where each one is, and its name in the project.
+hostDirs :: String -> IO [(FilePath, FilePath)]
+hostDirs template = do
+  home <- toolHome
+  forM (templateHosts template) $ \h -> do
+    let src = home ++ "/templates/" ++ h
+    has <- doesDirectoryExist src
+    unless has $ failWith ("the " ++ template ++ " template needs " ++ src ++ ", which this installation lacks; reinstall: miso upgrade")
+    pure (src, reverse (takeWhile (/= '/') (reverse h)))
+
+-- | Copy them into a directory, each one that is not there yet.
+copyHosts :: [(FilePath, FilePath)] -> FilePath -> IO ()
+copyHosts hosts dir = forM_ hosts $ \(src, n) -> do
+  let dst = if dir == "." then n else dir ++ "/" ++ n
+  there <- doesDirectoryExist dst
+  if there
+    then step (dst ++ "/ (kept: it is already here)")
+    else run ("cp -R " ++ quote src ++ " " ++ quote dst) >> step (dst ++ "/")
 
 -- | A name for a package: a letter, then letters, digits and -.
 packageName :: String -> Bool
@@ -532,6 +555,7 @@ initProject as = do
   template <- ask "--template" ("template (" ++ intercalate ", " (map fst templateNames) ++ ")") "counter"
                 (`elem` map fst templateNames) ("one of " ++ unwords (map fst templateNames))
   files0 <- maybe (failWith ("no template " ++ template)) pure (templates template name)
+  hosts <- hostDirs template
   year <- maybe "" trimLine <$> readCommand "date +%Y"
   let fields = [ "synopsis: " ++ synopsis | not (null synopsis) ]
             ++ [ "author: " ++ author | not (null author) ]
@@ -558,7 +582,8 @@ initProject as = do
               appendFile path ((if null old || last old == '\n' then "" else "\n") ++ unlines missing)
               step (path ++ " (added " ++ unwords missing ++ ")")
         else step (path ++ " (kept: it is already here)")
-  success ("Initialized " ++ name ++ ": miso dev")
+  copyHosts hosts "."
+  success ("Initialized " ++ name ++ ": " ++ (if null hosts then "miso dev" else "miso build"))
   where
     initUsage = "usage: miso init [--name NAME] [--version V] [--synopsis S] [--author A] [--license L] [--template T] [--yes]"
     options [] = Just []

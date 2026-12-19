@@ -65,6 +65,12 @@
             (cd $db/packages && ls *.pkg) > $db/miso-bundled
             runHook postInstall
           '';
+          # the iOS, Android and HarmonyOS apps of the lynx template, after
+          # the fixup, which would point their scripts' #! lines (gradlew's)
+          # into the nix store
+          postFixup = ''
+            sh scripts/lynx-apps.sh ${miso} $out
+          '';
         };
 
         # The release CI built, for nix: the tarball of the GitHub release in

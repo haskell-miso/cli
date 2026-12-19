@@ -10,7 +10,7 @@ import System.IO (hClose, hFlush, hPutStrLn, openTempFile, stdout)
 
 import MicroHs.Compile (mhsVersion)
 
-import Miso.CLI.Build (emccTargets, emsdk)
+import Miso.CLI.Build (emccTargets, emsdk, nodejs)
 import Miso.CLI.Color
 import Miso.CLI.Config
 import Miso.CLI.Util
@@ -105,6 +105,9 @@ doctor = do
           check hasEmcc ("emcc (target: " ++ t ++ ")") ("install emscripten: " ++ emsdk)
         when (hasEmcc && any ((`elem` map Just emccTargets) . exeTarget) (cfgExecutables cfg)) $
           check (either (const False) (const True) runtime) "JS runtime for emcc (browser targets)" jsRuntimeFix
+        when (any isLynx (cfgExecutables cfg)) $ do
+          hasNode <- and <$> mapM have ["node", "npm"]
+          check hasNode "node and npm (target: lynx: Lynx's bundler, rspeedy)" ("install Node.js: " ++ nodejs)
         mdb <- pkgDir
         case mdb of
           Just pd -> do
