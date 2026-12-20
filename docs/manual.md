@@ -82,6 +82,18 @@ of `static/`, and the apps that load the bundle `miso build` makes: `ios/`,
 `android/` and `harmony/`, miso's `sample-app-native` hosts at the miso of
 this release.  Its README says how to build and run them.
 
+The `supabase` template is a todo list kept in [Supabase](https://supabase.com),
+with [supabase-miso](https://github.com/haskell-miso/supabase-miso) (a `git:`
+dependency, at a commit): sign-ins with a password, a magic link, GitHub
+or anonymously, and the todos, which row level security keeps to their
+user.  Besides the files above it has `supabase/config.toml` and
+`supabase/migrations/` (the local Supabase of the
+[Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started):
+`supabase start`), and `.github/workflows/build.yml`, which builds it with
+[setup-miso](https://github.com/haskell-miso/setup-miso); its
+`static/index.html` loads supabase-js and makes the client before the app.
+Its README says how to run it, and how to use a project on supabase.com.
+
 Fails when `NAME` exists already, or the template does not (it then lists
 the templates).
 
@@ -93,8 +105,9 @@ miso templates
 
 Lists the templates: `counter` (the smallest miso app, the default),
 `router` (pages with URLs, and links between them), `canvas` (drawing on
-a canvas, driven by the model) and `lynx` (a counter for iOS, Android and
-HarmonyOS, with [Lynx](https://lynxjs.org)).
+a canvas, driven by the model), `lynx` (a counter for iOS, Android and
+HarmonyOS, with [Lynx](https://lynxjs.org)) and `supabase` (a todo list
+kept in [Supabase](https://supabase.com), with sign-ins).
 
 ### miso init
 
