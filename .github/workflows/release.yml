@@ -81,6 +81,43 @@ jobs:
       - name: Build the templates for the browser
         run: scripts/template-test.sh dist/miso-${{ matrix.system }}.tar.gz
 
+  # The supabase template as a new user makes and runs it, as its README
+  # says (scripts/supabase-test.sh): miso new --template supabase, supabase
+  # start (in Docker), and the app in headless Chrome as miso dev serves it
+  # and as miso build makes it for browser and browser_js: anonymous,
+  # password and magic link sign-ins, and adding, checking off and deleting
+  # todos (scripts/supabase-app-test.mjs).  The Supabase CLI is the latest,
+  # as a new user installs it.
+  supabase:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - uses: actions/download-artifact@v5
+        with:
+          name: miso-x86_64-linux
+          path: dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v3
+        with:
+          version: latest
+      - name: Make the supabase template's project, and use it
+        run: |
+          rev=$(jq -r '.nodes[.nodes.miso.inputs.nixpkgs].locked.rev' flake.lock)
+          nix shell "github:NixOS/nixpkgs/$rev#emscripten" \
+            --command scripts/supabase-test.sh dist/miso-x86_64-linux.tar.gz supabase-test
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: supabase
+          path: |
+            supabase-test
+            !supabase-test/todos
+
   # The lynx template as a new user makes it (scripts/lynx-test.sh: miso new
   # --template lynx, miso doctor, miso build, with emcc and node), and its
   # apps built and run: Android on an emulator and iOS on a simulator, which
@@ -240,7 +277,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, templates, lynx-android, lynx-ios, lynx-harmony, build-intel-mac, build-windows]
+    needs: [build, templates, supabase, lynx-android, lynx-ios, lynx-harmony, build-intel-mac, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
