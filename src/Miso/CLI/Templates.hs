@@ -389,7 +389,7 @@ supabaseYml name = unlines
   , "  # the Supabase client: supabase-js (static/index.html loads it), for miso"
   , "  - name: supabase-miso"
   , "    git: https://github.com/haskell-miso/supabase-miso"
-  , "    rev: 001640ad073f72c99e774fb765e72d5e28a4bac8"
+  , "    rev: d246e87086ba4ac6f4cd13834c8ff6b01905922a"
   ]
 
 -- | The supabase template's app: supabase-miso's example app (app/Main.hs).
@@ -476,6 +476,7 @@ supabaseHs name = unlines
   , "  | SetTask MisoString"
   , "  | Add"
   , "  | Added Todo"
+  , "  | NotAdded MisoString SupabaseError"
   , "  | Toggle Todo"
   , "  | Toggled Todo"
   , "  | Delete Todo"
@@ -494,7 +495,8 @@ supabaseHs name = unlines
   , "  AuthChanged _ session -> do"
   , "    m <- get"
   , "    let user = sessionUser <$> session"
-  , "    put m { modelUser = user, modelReady = True }"
+  , "    -- signed in: the password is not kept (nor shown again after signing out)"
+  , "    put m { modelUser = user, modelReady = True, modelPassword = maybe (modelPassword m) (const \"\") user }"
   , "    when (fmap userId user /= fmap userId (modelUser m)) $"
   , "      case user of"
   , "        Just _ -> fetchTodos"
@@ -552,9 +554,13 @@ supabaseHs name = unlines
   , "    let task = S.strip (modelTask m)"
   , "    unless (S.null task) $ do"
   , "      modify (\\m' -> m' { modelTask = \"\" })"
-  , "      DB.runQuery (DB.from \"todos\" & DB.insert (object [ \"task\" .= task ]) & DB.select \"*\" & DB.single) Added Failed"
+  , "      DB.runQuery (DB.from \"todos\" & DB.insert (object [ \"task\" .= task ]) & DB.select \"*\" & DB.single) Added (NotAdded task)"
   , "  Added todo ->"
   , "    modify (\\m -> m { modelTodos = modelTodos m ++ [todo] })"
+  , "  -- the task back in its field, to try again"
+  , "  NotAdded task err -> do"
+  , "    modify (\\m -> m { modelTask = if S.null (modelTask m) then task else modelTask m })"
+  , "    update_ (Failed err)"
   , "  Toggle todo ->"
   , "    DB.runQuery"
   , "      ( DB.from \"todos\""
@@ -660,7 +666,6 @@ supabaseHs name = unlines
   , "  | not (S.null (userEmail user)) = \"Signed in as \" <> userEmail user"
   , "  | otherwise = \"Signed in as \" <> userPhone user"
   ]
-
 -- | The page: supabase-js, and the client, made with the local Supabase's URL
 -- and publishable key (the Supabase CLI's, the same for every project),
 -- before the app.
@@ -676,7 +681,8 @@ supabaseIndexHtml name = unlines
   , "    <script src=\"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1\"></script>"
   , "    <script>"
   , "      // The local Supabase of `supabase start` (its URL and publishable key,"
-  , "      // which `supabase status` shows).  For a project on supabase.com: its"
+  , "      // which `supabase status` shows; an older CLI shows an anon key, which"
+  , "      // goes here instead).  For a project on supabase.com: its"
   , "      // URL (Project Settings > Data API) and publishable key (Project"
   , "      // Settings > API Keys), never the secret key."
   , "      globalThis.supabase = supabase.createClient("
@@ -823,7 +829,8 @@ supabaseReadme name = unlines
   , "```"
   , ""
   , "`static/index.html` makes the client with the local Supabase's URL and"
-  , "publishable key, which `supabase status` shows.  The emails it sends (magic"
+  , "publishable key, which `supabase status` shows (an older CLI shows an anon"
+  , "key: put it there instead).  The emails it sends (magic"
   , "links) are in Mailpit, on http://127.0.0.1:54324."
   , ""
   , "| file | |"

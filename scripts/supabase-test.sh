@@ -49,7 +49,7 @@ supabase start > "$dir/supabase.log" 2>&1 || fail "supabase start failed" "$dir/
 # the app at http://127.0.0.1:8000/, where sign-ins come back to
 use() {
   node "$here/supabase-app-test.mjs" http://127.0.0.1:8000/ "$dir/$1" || fail "the app did not work ($1)" "$2"
-  kill "$pid"
+  kill "$pid" 2> /dev/null || true
   wait "$pid" 2> /dev/null || true
   pid=
   echo "supabase test: $1 ok"
@@ -80,6 +80,6 @@ for target in browser browser_js; do
     [ $i -le 30 ] || fail "miso serve did not serve public/ ($target)" "$dir/serve-$target.log"
     sleep 1
   done
-  use "$target" "$dir/build-$target.log"
+  use "$target" "$dir/serve-$target.log"
 done
 echo "supabase test: ok"
