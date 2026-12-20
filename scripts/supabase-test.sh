@@ -33,7 +33,7 @@ cd "$dir"
 rm -rf todos
 miso new todos --template supabase > new.log 2>&1 || fail "miso new --template supabase failed" new.log
 cd todos
-for f in miso.yml app/Main.hs static/index.html supabase/config.toml .github/workflows/build.yml README.md; do
+for f in miso.yml app/Main.hs static/index.html static/style.css supabase/config.toml .github/workflows/build.yml README.md; do
   [ -e "$f" ] || fail "miso new --template supabase made no $f" ../new.log
 done
 ls supabase/migrations/*.sql > /dev/null 2>&1 || fail "miso new --template supabase made no migration" ../new.log

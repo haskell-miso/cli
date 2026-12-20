@@ -91,7 +91,8 @@ user.  Besides the files above it has `supabase/config.toml` and
 [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started):
 `supabase start`), and `.github/workflows/build.yml`, which builds it with
 [setup-miso](https://github.com/haskell-miso/setup-miso); its
-`static/index.html` loads supabase-js and makes the client before the app.
+`static/index.html` loads supabase-js and makes the client before the app,
+and `static/style.css` is its look.
 Its README says how to run it, and how to use a project on supabase.com.
 
 Fails when `NAME` exists already, or the template does not (it then lists
