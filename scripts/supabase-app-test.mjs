@@ -1,6 +1,7 @@
 // Use the supabase template's app in headless Chrome, as a person would:
-// sign in anonymously, add, check off and delete todos, and find them as
-// they were after a reload; with the database out of reach, a toggle that
+// sign in anonymously; see a todo added, checked off and deleted elsewhere
+// (Realtime) as it happens; add, edit, check off and delete todos, and find
+// them as they were after a reload; with the database out of reach, a toggle that
 // fails puts its box back (and the next one that works clears the
 // problem), and an add that fails keeps what was typed; a double click,
 // slower than the answers, changes nothing; sign up with a password (and
@@ -195,6 +196,20 @@ async function steps() {
   await click("Try it without an account");
   await waitFor(has("Signed in anonymously"), "anonymous sign-in");
   await waitFor(has("Nothing to do."), "empty list");
+  // live: a todo added, checked off and deleted elsewhere (here by the
+  // page's client, not the app) shows without a reload
+  await waitFor(`document.querySelector(".live") !== null`, "live updates (Realtime)", 60000);
+  const elsewhere = (call) =>
+    evaluate(`(async () => {
+      const { error } = await globalThis.supabase.from("todos")${call};
+      if (error) throw new Error(error.message);
+    })()`);
+  await elsewhere(`.insert({ task: "From another tab" })`);
+  await waitFor(has("From another tab"), "a todo added elsewhere");
+  await elsewhere(`.update({ is_complete: true }).eq("task", "From another tab")`);
+  await waitFor(`document.querySelector("li span.done")?.textContent === "From another tab"`, "a todo checked off elsewhere");
+  await elsewhere(`.delete().eq("task", "From another tab")`);
+  await waitFor(has("Nothing to do."), "a todo deleted elsewhere");
   await add("Buy milk");
   await add("Write the README");
   const box = `document.querySelector("li input[type=checkbox]")`;
@@ -226,10 +241,16 @@ async function steps() {
   await sleep(2000);
   await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await waitFor(`${done} && ${box}.checked`, "checked off todo after a double click");
-  await evaluate(`[...document.querySelectorAll("li")].find((l) => l.innerText.includes("Write the README")).querySelector("button").click()`);
+  // edit a todo's text
+  await evaluate(`[...document.querySelectorAll("li")].find((l) => l.innerText.includes("Buy milk")).querySelector("button.edit").click()`);
+  await waitFor(`document.querySelector("li form input")?.value === "Buy milk"`, "the todo's text, to edit");
+  await type("li form input", "Buy oat milk");
+  await click("Save");
+  await waitFor(`document.querySelector("li form") === null && document.querySelector("li span.done")?.textContent === "Buy oat milk"`, "edited todo");
+  await evaluate(`[...document.querySelectorAll("li")].find((l) => l.innerText.includes("Write the README")).querySelector("button.delete").click()`);
   await waitFor(`!${has("Write the README")}`, "deleted todo gone");
   await evaluate("window.beforeReload = true; location.reload()");
-  await waitFor(`!window.beforeReload && ${has("Signed in anonymously")} && document.querySelector("li span.done")?.textContent === "Buy milk"`, "session and todos after a reload", 90000);
+  await waitFor(`!window.beforeReload && ${has("Signed in anonymously")} && document.querySelector("li span.done")?.textContent === "Buy oat milk"`, "session and todos (edited) after a reload", 90000);
   if (await evaluate(has("Write the README"))) throw new Error("the deleted todo is back after a reload");
   await signOut();
 
@@ -251,7 +272,7 @@ async function steps() {
   await type("input[type=password]", "password-1");
   await click("Sign in");
   // (their todo comes with the fetch: only theirs, by row level security)
-  await waitFor(`${has(`Signed in as ${email}`)} && ${has("Mine only")} && !${has("Buy milk")}`, "password sign-in, with the user's todo and no one else's");
+  await waitFor(`${has(`Signed in as ${email}`)} && ${has("Mine only")} && !${has("Buy oat milk")}`, "password sign-in, with the user's todo and no one else's");
   await signOut();
 
   // a magic link: Supabase emails it (to Mailpit), and it comes back to the
