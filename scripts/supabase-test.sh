@@ -16,6 +16,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$dir"
 dir=$(cd "$dir" && pwd)
 tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 tar -C "$tmp" -xzf "$tarball"
 export MISO_HOME=$tmp/home PATH="$(ls -d "$tmp"/miso-*)/bin:$PATH"
 
@@ -38,10 +39,12 @@ done
 ls supabase/migrations/*.sql > /dev/null 2>&1 || fail "miso new --template supabase made no migration" ../new.log
 
 # miso dev or miso serve (pid), and the local Supabase, stop at the end
+# (and the extracted miso goes)
 pid=
 stop() {
   [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
   supabase stop --no-backup > /dev/null 2>&1 || true
+  rm -rf "$tmp"
 }
 trap stop EXIT
 supabase start > "$dir/supabase.log" 2>&1 || fail "supabase start failed" "$dir/supabase.log"

@@ -389,7 +389,7 @@ supabaseYml name = unlines
   , "  # the Supabase client: supabase-js (static/index.html loads it), for miso"
   , "  - name: supabase-miso"
   , "    git: https://github.com/haskell-miso/supabase-miso"
-  , "    rev: d246e87086ba4ac6f4cd13834c8ff6b01905922a"
+  , "    rev: v0.2.0.0"
   ]
 
 -- | The supabase template's app: supabase-miso's example app (app/Main.hs).
