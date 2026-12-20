@@ -1,11 +1,12 @@
 // Use the supabase template's app in headless Chrome, as a person would:
 // sign in anonymously, add, check off and delete todos, and find them as
 // they were after a reload; with the database out of reach, a toggle that
-// fails puts its box back, and an add that fails keeps what was typed;
-// sign up with a password (and see no one else's todos: row level
-// security, nor the password after signing out), sign in with a wrong
-// password, then the right one; and sign in with a magic link, from the
-// email in Mailpit.
+// fails puts its box back (and the next one that works clears the
+// problem), and an add that fails keeps what was typed; a double click,
+// slower than the answers, changes nothing; sign up with a password (and
+// see no one else's todos: row level security, nor the password after
+// signing out), sign in with a wrong password, then the right one; and
+// sign in with a magic link, from the email in Mailpit.
 //
 // Run it in the project, with its local Supabase started (supabase status
 // says where Supabase and Mailpit are), and the app served at URL, on the
@@ -17,7 +18,7 @@
 // CHROME is the browser (google-chrome-stable, google-chrome or chromium,
 // the first that runs).
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -51,13 +52,14 @@ function findChrome() {
   }
   throw new Error("no Chrome: set CHROME");
 }
+const profile = mkdtempSync(join(tmpdir(), "supabase-app-test-"));
 const chrome = spawn(
   findChrome(),
   [
     "--headless=new",
     "--no-first-run",
     "--no-default-browser-check",
-    `--user-data-dir=${mkdtempSync(join(tmpdir(), "supabase-app-test-"))}`,
+    `--user-data-dir=${profile}`,
     "--remote-debugging-port=0",
     "--window-size=600,800",
     ...(process.env.CI ? ["--no-sandbox"] : []),
@@ -65,6 +67,14 @@ const chrome = spawn(
   ],
   { stdio: ["ignore", "ignore", "pipe"] }
 );
+// Chrome, and its profile, go when this does (also when it fails; the end
+// waits for Chrome to stop writing its profile)
+process.on("exit", () => {
+  chrome.kill("SIGKILL");
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  } catch {}
+});
 const devtools = await new Promise((resolve, reject) => {
   let err = "";
   chrome.stderr.on("data", (chunk) => {
@@ -74,12 +84,23 @@ const devtools = await new Promise((resolve, reject) => {
   });
   chrome.on("exit", (code) => reject(new Error(`Chrome exited (${code}): ${err}`)));
 });
-const target = (await (await fetch(`http://${devtools.host}/json/list`)).json()).find((t) => t.type === "page");
+// its page (about:blank), which can come after it says it listens
+let target;
+for (let i = 0; !target; i++) {
+  if (i === 100) throw new Error("Chrome has no page");
+  target = (await (await fetch(`http://${devtools.host}/json/list`)).json()).find((t) => t.type === "page");
+  if (!target) await new Promise((resolve) => setTimeout(resolve, 100));
+}
 const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve) => ws.addEventListener("open", resolve, { once: true }));
+await new Promise((resolve, reject) => {
+  ws.addEventListener("open", resolve, { once: true });
+  ws.addEventListener("error", () => reject(new Error("could not connect to Chrome's DevTools")), { once: true });
+  ws.addEventListener("close", () => reject(new Error("Chrome's DevTools connection closed")), { once: true });
+});
 
-// the DevTools protocol: send a command, and the page's console.  When
-// Chrome goes (a crash), the commands fail rather than wait for ever.
+// the DevTools protocol: send a command, and the page's console.  A command
+// Chrome refuses fails, and when Chrome goes (a crash), the commands fail
+// rather than wait for ever.
 let lastId = 0;
 const pending = new Map();
 const console_ = [];
@@ -90,8 +111,10 @@ ws.addEventListener("close", () => {
 ws.addEventListener("message", (event) => {
   const m = JSON.parse(event.data);
   if (m.id && pending.has(m.id)) {
-    pending.get(m.id).resolve(m);
+    const { method, resolve, reject } = pending.get(m.id);
     pending.delete(m.id);
+    if (m.error) reject(new Error(`${method}: ${m.error.message}`));
+    else resolve(m);
   } else if (m.method === "Runtime.consoleAPICalled") {
     console_.push(m.params.type + ": " + m.params.args.map((a) => a.value ?? a.description).join(" "));
   } else if (m.method === "Runtime.exceptionThrown") {
@@ -103,7 +126,7 @@ const send = (method, params = {}) =>
   new Promise((resolve, reject) => {
     if (ws.readyState !== WebSocket.OPEN) return reject(new Error("Chrome's DevTools connection closed"));
     const id = ++lastId;
-    pending.set(id, { resolve, reject });
+    pending.set(id, { method, resolve, reject });
     ws.send(JSON.stringify({ id, method, params }));
   });
 // the expression's value; it throws what the expression throws
@@ -174,18 +197,35 @@ async function steps() {
   await waitFor(has("Nothing to do."), "empty list");
   await add("Buy milk");
   await add("Write the README");
-  // the database out of reach: what failed shows as it was
+  const box = `document.querySelector("li input[type=checkbox]")`;
+  const problem = `document.querySelector(".problem")`;
+  const done = `document.querySelector("li span.done")?.textContent === "Buy milk"`;
+  // the database out of reach: a toggle that fails puts its box back
   await send("Network.enable");
   await send("Network.setBlockedURLs", { urls: ["*/rest/v1/*"] });
-  await evaluate(`document.querySelector("li input[type=checkbox]").click()`);
-  await waitFor(`document.querySelector(".problem") !== null && !document.querySelector("li input[type=checkbox]").checked && document.querySelector("li span.done") === null`, "box put back after a failed toggle");
+  await evaluate(`${box}.click()`);
+  await waitFor(`${problem} !== null && !${box}.checked && !(${done})`, "box put back after a failed toggle");
+  // back in reach: a toggle works, and clears the problem
+  await send("Network.setBlockedURLs", { urls: [] });
+  await evaluate(`${box}.click()`);
+  await waitFor(`${done} && ${box}.checked && ${problem} === null`, "checked off todo, and the problem gone");
+  // out of reach again (with no problem shown): an add that fails keeps
+  // what was typed
+  await send("Network.setBlockedURLs", { urls: ["*/rest/v1/*"] });
   await type(task, "Not sent");
   await click("Add");
-  await waitFor(`document.querySelector(".problem") !== null && document.querySelector(${JSON.stringify(task)}).value === "Not sent"`, "task kept after a failed add");
+  await waitFor(`${problem} !== null && document.querySelector(${JSON.stringify(task)}).value === "Not sent"`, "task kept after a failed add");
   await send("Network.setBlockedURLs", { urls: [] });
   await type(task, "");
-  await evaluate(`document.querySelector("li input[type=checkbox]").click()`);
-  await waitFor(`document.querySelector("li span.done")?.textContent === "Buy milk"`, "checked off todo");
+  // a double click, slower than the answers (400 ms): the second click
+  // undoes the first, so Buy milk stays checked off (also after a reload)
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 400, downloadThroughput: -1, uploadThroughput: -1 });
+  await evaluate(`${box}.click()`);
+  await sleep(150);
+  await evaluate(`${box}.click()`);
+  await sleep(2000);
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await waitFor(`${done} && ${box}.checked`, "checked off todo after a double click");
   await evaluate(`[...document.querySelectorAll("li")].find((l) => l.innerText.includes("Write the README")).querySelector("button").click()`);
   await waitFor(`!${has("Write the README")}`, "deleted todo gone");
   await evaluate("window.beforeReload = true; location.reload()");
@@ -200,7 +240,7 @@ async function steps() {
   await type("input[type=password]", "password-1");
   await click("Sign up");
   await waitFor(has(`Signed in as ${email}`), "sign-up");
-  await waitFor(has("Nothing to do."), "new user's empty list (row level security)");
+  await waitFor(has("Nothing to do."), "new user's empty list");
   await add("Mine only");
   await signOut();
   await waitFor(`document.querySelector("input[type=password]").value === ""`, "empty password field after signing out");
@@ -210,7 +250,8 @@ async function steps() {
   await waitFor(has("Invalid login credentials"), "error of a wrong password");
   await type("input[type=password]", "password-1");
   await click("Sign in");
-  await waitFor(`${has(`Signed in as ${email}`)} && ${has("Mine only")} && !${has("Buy milk")}`, "password sign-in, with the user's todo");
+  // (their todo comes with the fetch: only theirs, by row level security)
+  await waitFor(`${has(`Signed in as ${email}`)} && ${has("Mine only")} && !${has("Buy milk")}`, "password sign-in, with the user's todo and no one else's");
   await signOut();
 
   // a magic link: Supabase emails it (to Mailpit), and it comes back to the
@@ -240,5 +281,11 @@ const png = await send("Page.captureScreenshot", { format: "png" }).catch(() => 
 if (png?.result) writeFileSync(join(out, "app.png"), Buffer.from(png.result.data, "base64"));
 writeFileSync(join(out, "console.log"), console_.join("\n") + "\n");
 if (!ok && console_.length) console.error("the page's console:\n" + console_.join("\n"));
-chrome.kill();
+// Chrome closes (all its processes, so none writes its profile any more)
+const closed = new Promise((resolve) => {
+  chrome.once("exit", resolve);
+  setTimeout(resolve, 10000);
+});
+await send("Browser.close").catch(() => chrome.kill());
+await closed;
 process.exit(ok ? 0 : 1);

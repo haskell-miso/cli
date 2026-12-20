@@ -84,7 +84,7 @@ this release.  Its README says how to build and run them.
 
 The `supabase` template is a todo list kept in [Supabase](https://supabase.com),
 with [supabase-miso](https://github.com/haskell-miso/supabase-miso) (a `git:`
-dependency, at a commit): sign-ins with a password, a magic link, GitHub
+dependency, at a release's tag): sign-ins with a password, a magic link, GitHub
 or anonymously, and the todos, which row level security keeps to their
 user.  Besides the files above it has `supabase/config.toml` and
 `supabase/migrations/` (the local Supabase of the
