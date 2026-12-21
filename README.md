@@ -48,7 +48,7 @@ project read `miso.yml` in the current directory (not in a parent).
 
 | command | |
 |---|---|
-| `miso new NAME [--template T]` | a new project in the directory NAME (which must not exist), from a template (default counter); `miso templates` lists them (counter, router, canvas, lynx: for iOS, Android and HarmonyOS). `miso new --template T NAME` works too |
+| `miso new NAME [--template T]` | a new project in the directory NAME (which must not exist), from a template (default counter); `miso templates` lists them (counter, router, canvas, lynx: for iOS, Android and HarmonyOS, supabase: a todo list kept in Supabase). `miso new --template T NAME` works too |
 | `miso init` | make the current directory a project. On a terminal it asks for the name (default: the directory's), version, synopsis, author (from git), license and template, one at a time; `--name`, `--version`, `--synopsis`, `--author`, `--license` and `--template` answer them, and `--yes` (or input that is not a terminal) takes the defaults. It writes the template's files that are not there yet (a `.gitignore` gets the lines it lacks), and a `LICENSE` for BSD-3-Clause, BSD-2-Clause and MIT; license `none` writes no `license:`. It fails where there is a `miso.yml` already |
 | `miso build [NAME...]` | install missing dependencies, type check the library, and build every program of `miso.yml` (or only the programs named, without the library). It checks for emcc first when a program needs it. On a terminal it shows the last lines of the build as it runs, as `miso dev` does, then what mhs said (warnings, or the error; the whole log is `.miso-build.log`) |
 | `miso run [NAME] [ARGS]` | build and run a program (`target: native`; the first one, or NAME) |

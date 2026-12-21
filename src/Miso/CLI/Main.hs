@@ -480,7 +480,15 @@ new template name = do
     writeFile file contents
     step file
   copyHosts hosts name
-  success ("Created " ++ name ++ ": cd " ++ name ++ " && " ++ (if null hosts then "miso dev" else "miso build"))
+  success ("Created " ++ name ++ ": cd " ++ name ++ " && " ++ nextStep template hosts)
+
+-- | What to run in a new project of the template: the supabase template
+-- needs its local Supabase, and port 8000, where sign-ins come back to.
+nextStep :: String -> [a] -> String
+nextStep template hosts
+  | template == "supabase" = "supabase start && miso dev --port 8000"
+  | null hosts = "miso dev"
+  | otherwise = "miso build"
 
 -- | The directories of the release a template copies (Miso.CLI.Templates):
 -- where each one is, and its name in the project.
@@ -565,6 +573,8 @@ initProject as = do
            ++ [ ("LICENSE", t) | Just t <- [licenseText license year author] ]
   when interactive $ putStrLn ""
   info ("Initializing " ++ name ++ " (" ++ template ++ ") in " ++ dir)
+  -- a Supabase project here already (supabase init) keeps its config
+  supabaseKept <- (template == "supabase" &&) <$> doesFileExist "supabase/config.toml"
   forM_ files $ \(path, contents) -> do
     there <- doesFileExist path
     if not there
@@ -583,7 +593,11 @@ initProject as = do
               step (path ++ " (added " ++ unwords missing ++ ")")
         else step (path ++ " (kept: it is already here)")
   copyHosts hosts "."
-  success ("Initialized " ++ name ++ ": " ++ (if null hosts then "miso dev" else "miso build"))
+  when supabaseKept $
+    warn ("supabase/config.toml was here already, so it is kept: the app needs, in [auth], "
+          ++ "site_url = \"http://localhost:8000\", \"http://127.0.0.1:8000/**\" in additional_redirect_urls "
+          ++ "(where sign-ins come back to), and enable_anonymous_sign_ins = true")
+  success ("Initialized " ++ name ++ ": " ++ nextStep template hosts)
   where
     initUsage = "usage: miso init [--name NAME] [--version V] [--synopsis S] [--author A] [--license L] [--template T] [--yes]"
     options [] = Just []
