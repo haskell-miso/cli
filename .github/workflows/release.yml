@@ -43,28 +43,25 @@ jobs:
 
   # miso docs on the examples, with the x86_64-linux build (the viewer needs
   # emcc, which the smoke tests do not have), and the emscripten of the
-  # templates job: the nixpkgs miso is built with
+  # templates job
   docs:
     needs: [build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: cachix/install-nix-action@v31
       - uses: actions/download-artifact@v5
         with:
           name: miso-x86_64-linux
           path: dist
+      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
       - name: miso docs
-        run: |
-          rev=$(jq -r '.nodes[.nodes.miso.inputs.nixpkgs].locked.rev' flake.lock)
-          echo "emscripten from nixpkgs $rev"
-          nix shell "github:NixOS/nixpkgs/$rev#emscripten" \
-            --command scripts/docs-test.sh dist/miso-x86_64-linux.tar.gz
+        run: scripts/docs-test.sh dist/miso-x86_64-linux.tar.gz
 
   # Every template built for the browser with emcc, as a new user would:
   # the smoke test builds native programs only (scripts/template-test.sh).
-  # emcc comes from the nixpkgs miso is built with (flake.lock), so this
-  # builds with the emscripten miso is tested against.
+  # emcc is the newest emscripten release, which setup-miso sets up for a
+  # miso project's CI (haskell-miso/setup-miso/emscripten), so this builds
+  # with the emscripten miso's users get.
   templates:
     needs: build
     strategy:
@@ -76,17 +73,13 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v5
-      - uses: cachix/install-nix-action@v31
       - uses: actions/download-artifact@v5
         with:
           name: miso-${{ matrix.system }}
           path: dist
+      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
       - name: Build the templates for the browser
-        run: |
-          rev=$(jq -r '.nodes[.nodes.miso.inputs.nixpkgs].locked.rev' flake.lock)
-          echo "emscripten from nixpkgs $rev"
-          nix shell "github:NixOS/nixpkgs/$rev#emscripten" \
-            --command scripts/template-test.sh dist/miso-${{ matrix.system }}.tar.gz
+        run: scripts/template-test.sh dist/miso-${{ matrix.system }}.tar.gz
 
   # The lynx template as a new user makes it (scripts/lynx-test.sh: miso new
   # --template lynx, miso doctor, miso build, with emcc and node), and its
@@ -99,7 +92,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - uses: cachix/install-nix-action@v31
       - uses: actions/download-artifact@v5
         with:
           name: miso-x86_64-linux
@@ -107,11 +99,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
       - name: Make the lynx template's project, and build it
-        run: |
-          rev=$(jq -r '.nodes[.nodes.miso.inputs.nixpkgs].locked.rev' flake.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#emscripten" \
-            --command scripts/lynx-test.sh dist/miso-x86_64-linux.tar.gz lynx
+        run: scripts/lynx-test.sh dist/miso-x86_64-linux.tar.gz lynx
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -143,7 +133,6 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      - uses: cachix/install-nix-action@v31
       - uses: actions/download-artifact@v5
         with:
           name: miso-aarch64-darwin
@@ -151,11 +140,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
       - name: Make the lynx template's project, and build it
-        run: |
-          rev=$(jq -r '.nodes[.nodes.miso.inputs.nixpkgs].locked.rev' flake.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#emscripten" \
-            --command scripts/lynx-test.sh dist/miso-aarch64-darwin.tar.gz lynx
+        run: scripts/lynx-test.sh dist/miso-aarch64-darwin.tar.gz lynx
       - name: Build the iOS app, and its UI test runner (which taps it)
         working-directory: lynx/hello/ios
         run: |
@@ -181,7 +168,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - uses: cachix/install-nix-action@v31
       - uses: actions/download-artifact@v5
         with:
           name: miso-x86_64-linux
@@ -189,11 +175,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
       - name: Make the lynx template's project, and build it
-        run: |
-          rev=$(jq -r '.nodes[.nodes.miso.inputs.nixpkgs].locked.rev' flake.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#emscripten" \
-            --command scripts/lynx-test.sh dist/miso-x86_64-linux.tar.gz lynx
+        run: scripts/lynx-test.sh dist/miso-x86_64-linux.tar.gz lynx
       - name: Install libGL (hvigor's texture compression)
         run: |
           sudo apt-get update
