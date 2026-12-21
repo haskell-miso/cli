@@ -53,7 +53,7 @@ jobs:
         with:
           name: miso-x86_64-linux
           path: dist
-      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
+      - uses: haskell-miso/setup-miso/emscripten@v1
       - name: miso docs
         run: scripts/docs-test.sh dist/miso-x86_64-linux.tar.gz
 
@@ -77,7 +77,7 @@ jobs:
         with:
           name: miso-${{ matrix.system }}
           path: dist
-      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
+      - uses: haskell-miso/setup-miso/emscripten@v1
       - name: Build the templates for the browser
         run: scripts/template-test.sh dist/miso-${{ matrix.system }}.tar.gz
 
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
+      - uses: haskell-miso/setup-miso/emscripten@v1
       - name: Make the lynx template's project, and build it
         run: scripts/lynx-test.sh dist/miso-x86_64-linux.tar.gz lynx
       - uses: actions/setup-java@v4
@@ -140,7 +140,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
+      - uses: haskell-miso/setup-miso/emscripten@v1
       - name: Make the lynx template's project, and build it
         run: scripts/lynx-test.sh dist/miso-aarch64-darwin.tar.gz lynx
       - name: Build the iOS app, and its UI test runner (which taps it)
@@ -175,7 +175,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: haskell-miso/setup-miso/emscripten@emscripten-action
+      - uses: haskell-miso/setup-miso/emscripten@v1
       - name: Make the lynx template's project, and build it
         run: scripts/lynx-test.sh dist/miso-x86_64-linux.tar.gz lynx
       - name: Install libGL (hvigor's texture compression)
