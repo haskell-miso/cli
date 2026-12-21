@@ -94,7 +94,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - uses: cachix/install-nix-action@v31
       - uses: actions/download-artifact@v5
         with:
           name: miso-x86_64-linux
@@ -105,11 +104,9 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: latest
+      - uses: haskell-miso/setup-miso/emscripten@v1
       - name: Make the supabase template's project, and use it
-        run: |
-          rev=$(jq -r '.nodes[.nodes.miso.inputs.nixpkgs].locked.rev' flake.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#emscripten" \
-            --command scripts/supabase-test.sh dist/miso-x86_64-linux.tar.gz supabase-test
+        run: scripts/supabase-test.sh dist/miso-x86_64-linux.tar.gz supabase-test
       - uses: actions/upload-artifact@v5
         if: always()
         with:
