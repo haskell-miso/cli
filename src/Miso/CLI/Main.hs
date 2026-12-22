@@ -169,10 +169,13 @@ usage :: IO ()
 usage = do
   b <- colored 1 [Bold, Magenta] "miso"
   hdr <- colored 1 [Bold] "Usage:"
-  -- a command in cyan, padded to line up its description
+  -- a command in cyan, padded to line up its description; a longer one
+  -- (docs [--out DIR] [--no-types]) has it on the next line
   let cmd (c, what) = do
         c' <- colored 1 [Cyan] c
-        pure ("  " ++ c' ++ replicate (25 - length c) ' ' ++ what)
+        pure $ if length c < 25
+          then "  " ++ c' ++ replicate (25 - length c) ' ' ++ what
+          else "  " ++ c' ++ "\n" ++ replicate 27 ' ' ++ what
   sections <- forM commands $ \(title, cs) -> do
     t <- colored 1 [Bold] title
     ls <- mapM cmd cs
