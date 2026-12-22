@@ -6,6 +6,7 @@ import Data.IORef
 import Data.List (isPrefixOf, nub)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getTemporaryDirectory, listDirectory, removeFile)
 import System.IO (hClose, hFlush, hPutStrLn, openTempFile, stdout)
+import qualified System.Info as Info
 
 
 import MicroHs.Compile (mhsVersion)
@@ -61,9 +62,7 @@ doctor = do
   info "Tools"
   let cc = if windows then "gcc" else "cc"
   hasCc <- have cc
-  check hasCc (cc ++ " (mhs compiles to C)")
-    (if windows then "pacman -S mingw-w64-x86_64-gcc"
-     else "install the Xcode command line tools (xcode-select --install) or gcc/clang")
+  check hasCc (cc ++ " (mhs compiles to C)") ccFix
   hasCurl <- have "curl"
   check hasCurl "curl (downloads packages)" "install curl"
   hasTar <- have "tar"
@@ -159,3 +158,13 @@ pyStrings s = case dropWhile (== ' ') s of
 
 jsRuntimeFix :: String
 jsRuntimeFix = "install node, or point emscripten at another runtime: export EM_NODE_JS=$(command -v bun)"
+
+-- | How to install a C compiler on this OS.  System.Info.os is uname -s:
+-- darwin, linux, and in the Windows release, which runs in MSYS2, msys_nt-...
+-- (or mingw64_nt-... in a MINGW64 shell), not "windows".
+ccFix :: String
+ccFix
+  | windows = "pacman -S mingw-w64-x86_64-gcc"
+  | any (`isPrefixOf` Info.os) ["msys", "mingw", "cygwin"] = "in an MSYS2 shell: pacman -S gcc"
+  | Info.os == "darwin" = "install the Xcode command line tools: xcode-select --install"
+  | otherwise = "install gcc or clang"
