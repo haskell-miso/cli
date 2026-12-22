@@ -7,8 +7,8 @@
 module Main where
 -----------------------------------------------------------------------------
 import qualified Data.ByteString.Lazy as L
-import           Data.Char (isAlpha, isAlphaNum)
-import           Data.List (isPrefixOf, stripPrefix)
+import           Data.Char (isAlpha, isAlphaNum, isDigit)
+import           Data.List (isPrefixOf, isSuffixOf, stripPrefix)
 -----------------------------------------------------------------------------
 import           Miso (View, text)
 import qualified Miso.Html.Element as H
@@ -543,18 +543,41 @@ sample lang code =
   [ H.code_ [] [ if cls == "" then text (ms s) else H.span_ [ P.class_ cls ] [ text (ms s) ] | (cls, s) <- tokens lang code ] ]
 -----------------------------------------------------------------------------
 -- | What a terminal showed: the command after $, miso's ==> and its
--- warnings in colour.
+-- warnings in colour, and mhs's errors in the colours miso shows them in
+-- (colorErrors in Miso.CLI.Progress).
 terminal :: String -> Html
 terminal out =
   H.pre_ [ P.class_ "code term" ]
-  [ H.code_ [] (concatMap line (lines out)) ]
+  [ H.code_ [] (go False (lines out)) ]
   where
-    line l = colour l ++ [ "\n" ]
-    colour l
-      | Just c <- stripPrefix "$ " l = [ H.span_ [ P.class_ "tk-prompt" ] [ "$ " ], H.span_ [ P.class_ "tk-cmd" ] [ text (ms c) ] ]
-      | Just r <- stripPrefix "==> " l = [ H.span_ [ P.class_ "tk-type" ] [ "==> " ], text (ms r) ]
-      | Just r <- stripPrefix "warning:" l = [ H.span_ [ P.class_ "tk-num" ] [ "warning:" ], text (ms r) ]
-      | otherwise = [ text (ms l) ]
+    -- whether the line is after a type mismatch, which colours its types
+    go _ [] = []
+    go mismatch (l : ls) = let (vs, m) = colour mismatch l in vs ++ [ "\n" ] ++ go m ls
+    colour mismatch l
+      | Just c <- stripPrefix "$ " l = ([ H.span_ [ P.class_ "tk-prompt" ] [ "$ " ], H.span_ [ P.class_ "tk-cmd" ] [ text (ms c) ] ], False)
+      | Just r <- stripPrefix "==> " l = ([ H.span_ [ P.class_ "tk-type" ] [ "==> " ], text (ms r) ], False)
+      | Just r <- stripPrefix "warning:" l = ([ H.span_ [ P.class_ "tk-num" ] [ "warning:" ], text (ms r) ], False)
+      -- "   |", "28 |   , text n" and "   |          ^"
+      | Just (pre, rest) <- split " |" l, not (null pre), all (== ' ') pre || all isDigit pre
+      , null rest || take 1 rest == " " =
+          let src = drop 1 rest
+              (pad, caret) = span (== ' ') src
+              gutter = H.span_ [ P.class_ "tk-type" ] [ text (ms (pre ++ " |" ++ take 1 rest)) ]
+          in if all (== ' ') pre && caret == "^"
+               then ([ gutter, text (ms pad), H.span_ [ P.class_ "tk-err" ] [ "^" ] ], False)
+               else ([ gutter, text (ms src) ], False)
+      -- app/Main.hs:28:10: error: type mismatch
+      | Just (at, what) <- split ": error: " l, not (null at), take 1 at /= " " =
+          ( [ H.span_ [ P.class_ "tk-loc" ] [ text (ms at) ], ": ", H.span_ [ P.class_ "tk-err" ] [ "error:" ], text (ms (' ' : what)) ]
+          , " mismatch" `isSuffixOf` what )
+      | mismatch, Just t <- stripPrefix "    expected: " l = ([ "    expected: ", H.span_ [ P.class_ "tk-str" ] [ text (ms t) ] ], True)
+      | mismatch, Just t <- stripPrefix "    actual:   " l = ([ "    actual:   ", H.span_ [ P.class_ "tk-err" ] [ text (ms t) ] ], True)
+      | otherwise = ([ text (ms l) ], False)
+    split p = go' []
+      where
+        go' acc r
+          | p `isPrefixOf` r = Just (reverse acc, drop (length p) r)
+          | otherwise = case r of { [] -> Nothing; c : r' -> go' (c : acc) r' }
 -----------------------------------------------------------------------------
 -- | A sample's tokens: (class, text), with "" for plain text.
 tokens :: Lang -> String -> [(MisoString, String)]
