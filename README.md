@@ -1,9 +1,57 @@
-# 🔋 miso
+<div align="center">
 
-The command line tool for [miso](https://haskell-miso.org) apps: an
-executable with the [MicroHs](https://github.com/augustss/MicroHs) compiler
-and [MicroCabal](https://github.com/augustss/MicroCabal) inside, and miso
-and its dependencies already installed.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.svg">
+  <img alt="miso CLI: the miso toolchain, in one binary. Build, serve and type check miso apps, with MicroHs built in. Targets: WebAssembly, JavaScript, native, iOS, Android and HarmonyOS." src=".github/readme/hero-light.svg">
+</picture>
+
+<br>
+<br>
+
+[![CI](https://img.shields.io/github/actions/workflow/status/haskell-miso/cli/release.yml?branch=main&style=flat-square&labelColor=16140f&label=CI&logo=githubactions&logoColor=white)](https://github.com/haskell-miso/cli/actions/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/haskell-miso/cli?style=flat-square&labelColor=16140f&color=e8890c&label=release)](https://github.com/haskell-miso/cli/releases/latest)
+[![For miso](https://img.shields.io/badge/for-miso-e8890c?style=flat-square&labelColor=16140f&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPGRlZnM%2BPGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI%2BPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZiODRhIi8%2BPHN0b3Agb2Zmc2V0PSIuNTUiIHN0b3AtY29sb3I9IiNmMDhhMjQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNlMjUzMWYiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cG9seWdvbiBwb2ludHM9IjAuOTMsMjEuNjUgNi4zNywyMS42NSAxMi4yNSwxMy42IDkuMywxMC4xIiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjZykiIHN0cm9rZS13aWR0aD0iMS4xIi8%2BPHBvbHlnb24gcG9pbnRzPSIxLjUsMiA3LjgsMiAyMi41LDIyIDE2LjIsMjIiIGZpbGw9InVybCgjZykiLz48L3N2Zz4%3D)](https://github.com/dmjio/miso)
+[![Built with MicroHs](https://img.shields.io/badge/built%20with-MicroHs-e8890c?style=flat-square&labelColor=16140f&logo=haskell&logoColor=white)](https://github.com/augustss/MicroHs)
+
+**[Website](https://cli.haskell-miso.org)** &nbsp;·&nbsp;
+**[Manual](docs/manual.md)** &nbsp;·&nbsp;
+**[Releases](https://github.com/haskell-miso/cli/releases)** &nbsp;·&nbsp;
+**[miso](https://github.com/dmjio/miso)** &nbsp;·&nbsp;
+**[Discord](https://discord.gg/QVDtfYNSxq)** &nbsp;·&nbsp;
+**[Matrix](https://matrix.to/#/#haskell-miso:matrix.org)**
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/static/terminal-dark.svg">
+  <img alt="A terminal: miso new hello makes a project, miso build compiles it to WebAssembly, miso dev serves it and rebuilds and reloads the page after an edit, and miso watch shows a type error with its line, then All good once it is fixed." src="site/static/terminal-light.svg" width="668">
+</picture>
+
+</div>
+
+<br>
+
+**miso** is the command line tool for [miso](https://github.com/dmjio/miso) 🍜
+apps: one executable with the [MicroHs](https://github.com/augustss/MicroHs)
+compiler and [MicroCabal](https://github.com/augustss/MicroCabal) inside, and
+miso and its dependencies already built.  Add a C compiler, and emscripten
+for the browser; there is no GHC, Cabal or Nix to set up.
+
+- **Build**: `miso build` compiles each program of [`miso.yml`](#misoyml) to C,
+  then to a native executable with cc, or for the browser with emcc.
+- **Live reload**: `miso dev` serves `public/`, builds again on a change, and
+  reloads the page.  A save does not run emcc.
+- **Type checking on save**: `miso watch` runs `mhs -fno-code` on every
+  change, as ghcid does, and shows the first error in under a second.
+- **Packages**: from Hackage at the versions of a Stackage snapshot, from git,
+  or from a local path; pinned in [`miso.lock`](#misolock), built once into a
+  shared store, and copied into the repository with [`miso vendor`](#vendor).
+- **Four targets**: `native`, `browser` (WebAssembly), `browser_js`
+  (JavaScript) and `lynx` (iOS, Android and HarmonyOS), for each program.
+- **Docs, tests, lint and a REPL**: `miso docs` (as Haddock, with no GHC),
+  `miso test`, `miso lint` (hlint) and `miso repl`.
+
+## Install
 
 ```sh
 curl -fsSL https://haskell-miso.org/download | sh
@@ -324,8 +372,8 @@ version of the package there (from its `miso.yml`, or its `.cabal` file):
 ```yaml
 # miso.lock: written by miso lock and miso update.  Commit it; do not edit it.
 # Local (path:) dependencies are not locked.
-miso: 0.1.0
-mhs: 0.16.12.0
+miso: 0.5.0
+mhs: 0.18.3.0
 bundled: containers-0.8 mtl-2.3.1 transformers-0.6.1.2
 packages:
   - name: split

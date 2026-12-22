@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 600" width="1280" height="600" role="img" aria-label="miso CLI: the miso toolchain, in one binary. Build, serve and type check miso apps, with MicroHs built in. Targets: WebAssembly, JavaScript, native, iOS, Android, HarmonyOS.">
+<title>miso CLI</title>
+<style>@font-face{font-family:"H";src:url(data:font/woff2;base64,d09GMgABAAAAAASQAA4AAAAACOwAAAQ3AAQAQgAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbghIcKgZgP1NUQVRaAGwKhHiELgE2AiQDLAsYAAQgBYQiByAbkwcgnoNxmxxOc0gJlbbdykL7FIvg+7H/7bnyRTwJpkk0mln1SmaIlEDo4qFqKFB5P/+e/hnkFJqgitl2CwfPwrfs/E8HyH/jxf//3nFt/I/+0LoNALuNtXlNmssKofOx6QkWUAKfElsAGgCkbqxLCGLC6L+7L6mXKtABSJJQhCYtQqDNOjLu2+pbRRB7bhBpBe4lElmAex2n7cDlDg2F6J2ka4i0Q+DQDwcCSTKSXSnJH7VFcpc7nnqlWTNsNn5RCVRJCFd1ZTIEOgROEbKnbopqFp+rK3AjFNFDyJe6JGNBneqqchavVX3pkz9pcFhNRwrD2Lt3X5sQTppBNZ/8HwqUTLxDe6AyUy9hhr8QWmQMcMNirrec1GCXZPDokpF2cRFXaNzqksZVkz6JXCAWw4AQRE/GgCxJsRQgQGJxV6jE3eFUn+AAIcyo0aSViY0D1RC3EO24Qw5YYpGF5hXAhXaXh4BWvCXGgY4mQoWwfGbXJIGYLZ5lYU9wqr9t8qNbLqNuP/abchWM2H/1tRrfyVeuwGMHeu3XQVgBV3iHDPIf4jckwLs7tbcqhhrQNm0I84jVpqtQOuqT6JHRdmPytWsuo0j2x06/YoqJ11AWI4WRBKy6apyJ1UsCjE9jrCV4/KlOHB4cMnkeT6N9H/+jztTuPyz9+PmwrHbfmYnPO3fOtZ8PHmnZkqtuq0SMUmqFTXR6+jThqZU2qrQPa6vKVZ0yB4+wn98191kHxL+4BPX75VvQaZ1aOTc7MSPD+g20fAseVaL+E4paBu6ZHDIqMVRiGDC3TGxcKVdu7HdCTgll8vrMhhReR769aUCbWNmQ3piS3FViAO3wul8TpnzfuKHU/Jq4bv2Piap/w0bh+zFhXUipqjJviFx+oORLS9WVuSYWLL8UskZnP5SOW+NzSzhIVtvS0JHFZ1UmvzrOWBK3etkwo3PRFdGcuddlA1e73i7zkjXW1TTn8BhH5Je5axIWT+lvHbrmngJC908QmvDWVpNOKDTrWlvNOHjO8kCTtt9aYCeId/XRo5UQKLZ8+Uc90QaV/vPOLeDHibnZALz8Kxn5s//flvD5PhlZAsHP5B/cTlD+YG3zhn3tdZNLo8clqxOfroxvTIrWztA1FzyvnIDVpQPSYxHAZS5o91yH27wEMbsudXoji9KK3cCEMKETki7XITtu8HKhQbXWNXWTsfBvi9ARswI9QiMbFoqOWlgsMI7DEv5x9T0v5RsPoYaD0yAkEwMjGiZbpiz5MCJGCKaJHQ0hYTqRHMyQXjRMlX5oRg4kipySwJd+FbgeVkg3xKAfKxwpV7pMmbKUMDChpSmSLVuWHgjSJ0eJbkJthEqWH1/XpYlLQtwFiomDHZZu2hQ5KbRFX1ydgWgkXDUHqz4dnGgmvXBWGCGTwZBaJhQnK9wgTWg4K5Ne3RxscHZuQKP+AAAAAA==) format("woff2")}@font-face{font-family:"S";src:url(data:font/woff2;base64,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) format("woff2")}@font-face{font-family:"M";src:url(data:font/woff2;base64,d09GMgABAAAAAAgQAA4AAAAAD6AAAAe8AAJN0wAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbIBwqBmAAgSQRCAqTTI8SATYCJAOBFAtMAAQgBYN2ByAbJwwR1aTOKL4osBuOHVRi1UaIc+w3WzUR1oBVH8HAIEL4NlVkxDWL1srqnjnqekCUH00obw/4XVixm7V7AQBlol6oABkZ+XD8e/Y/xRIX7sqFkxRgmkW3OU3a7Lq60AOg9hlfQnl4/t6d+37rgaaLElqLxsJIisJM0og2WR2dG099oHPrsir+WFzkvz2A/89+rr67tJHEm3hqHGLb+3+uqFgoEJqEJJpmCbUQF5GQOJ1GSIHTMVnOBqqeskNq8lwOCIAOIKdCIRiqHzFLgOsYJkyR4yfP51EPDwAHAACgtCUrdGetV7avX8NmFNjNa0n+KwOaDMsBOBf6AGlAGocBCuRQ5xacerY7M4OvZtwpdn8AuTPGwSRd0j/lM9KwJIPTDAidRPkeD5H8GZ6ut+EYKxe/iLgEBmdNQcnePwxH0hw8QkjFLcn9OO5gp8NmNRsNeo1apZQnqOWUJgd0RyzCWdr0o3u4fwbQBaDnQeDGaKCjGe6ufwBiIrTM5npzuYmOOuCe9EBfV1d3bj073T3Owa6Joa6RnHUtDqnrQQZWBzq7fAebrFvB8lUWPtPQU5hhim1EgOO4F0OzVdiWv8Sfmc+IidpuJyQuZlhj022SBxrefCADMNWJDnRCZopKR2/OlMKUSSfME068DGhVnULY0EZvYi1X/b1i/tkoWeU7UoW7/poE27I2XvEjNzBMAxTav7iVCDvgYLvTZauYuk0rFu0b34cKPyhidsO7ANUjXFuRvunbWt/RYP0Vjr7h8Wb/IjVrvKexlzBRo6uw/MoZfOGNV1nSKLFsJtsdzERM2M9VlprYxySfRRYyv9voAXMCSxH5+BLrcQyJmAEElHMMVEb2mabUlBvm+Q3EEbODUhB6E1lEPApXKrD8O3Q4kOnx/AOaMjPQmFxtpxKdGjxS58NG3kFf8INmW05Kj3expYtbS+pC+NX5hRFh7QYNFbtSrEpBpkiPAa1dwmaLEN/5SNvVMIn9EgZJUms+3y7sXLFwNtle72aJsFnRB1XsRc2GEKJpaEiwwfKrYPRNNF5lLSpy5MAzX4iKQEuXkl3ig+0NIfVHJh8pH/1wmZl49D1/F0Pb7fLyhx3hnTspLCqQeLzNFNKkxkbuFZxjkPR7JudKy+zha9fVf8vkf6ty47sJq0GttdqJ3SDLTGkN2enSGpMuracQVlVrqpgdr2rUVRzRpXVIPW5M2Mv9sf6/7GVIPJD8MzmKDvJ85gHmcO7gudRp3u7Qkhf3ljLIYLESBL2pvg7VsftKcEQFHWGlwPI4JaGd1Z5aSfoVgiNqz7L1YmR5qd5Rdxfrh9jjiHJmROjhhwZOnKsc+QFzmsDFD/afCmM5nc8vyLhMne5Tjhb+DBRXv47bscc1mscxO/46JB5fmJFcNWdwubh3z8KWTxKvS048Qm0wqzVGs+oImMpLh9cQ0jqNetxmUo9+ctHidltXKOvA5GRSrDfMixVxLS02YHL5j+Khc6iVHa6u8JrPoJpjZfBP2KF+oZ49AjLLMqnomhI6ajfWOPzWLmQYS6xzDNaG35SyKxYr79FtEwstwn6BRWzZBv90V17ijtv14Pebh79/8dhdbPmlNvgzF6XnvF52NnLlKLMmfaadFppWY3PMcjK+N8Xw6Rg2FtK7cIXzgjHT6NhZEMg6P3EcLB4r6DLeCY4NELpQaiV5WVKcVoiqXjBcYnhBpSCM+Fm4xw9JeyPPpvcGniqxfJLuMSgVGpMBOxs36TXK33poPqmshLoctuQOYwHAlwDvdBmq0ItwnJ/YGnWpVyzRE8Yy2lNkj2LbZ0YmWq6c06O4GDeaNeK3k6jBWgy+yW79fateb8Yw/w0hfHgydyvV/sq9FByaJeLOTx+hdql7bKLrKdC0I26BonVwYNs1EK0PyvU+/VXUlbu+2rr1bdGVgT69Q1/eAZBtmuMxHlwfSmXINTSPPy5XEiZ8FsaqTCmfPZQVRoZ6pGNqg444gyCjmgZC/FahF3hF/2VJL53/1BDuw64WJt6hy3PVa7MutXX+YR7CEJ3NJsVoKr+u0RqJadhQncuEPXS/Y2pc4hw0G+vO7r5B79O7UJAaj2T8fGN6268j4xN1vSr2pK7TOs/2sZEkoFEoaFFeSl16Mbr4U+pTxbbPt15JwU8PDnCF7OX/SiQfXZ7Pcg8NwG13+995RcjttxSqPT2fFnIWrr0Mr1yukBRtEhi79OZ27sr39uZ37cwBvw2bgKr+lAUgAViC1BE0AQ9Ii7cf9h74KdmG/1bfJvgOgO937F4Arr/Gwl/4/2v6n58HUMEHCPBnYk47RFqdZtPRdW0rkUB1MIkESEOKAYMRHAELYogYEiwU6IIIRpCIIoyAIUzYAY2BVII0LBHGDdIOXv0m4JeAB7TiAVhxPNTiqXUF662ihpZSQxR3B8jgGfVIBl+rbzIEtH6dKQQzathi8nK1hqMAZqvW7JXDycgqEJESdzwiER7M47kwCkxyUjgr8kS8Vq1YJRKQs2oBAzlpbVRUkC10OVw37NxTsMZ5tKaa/AwO+5oi2iRk1bKppcZVqBZfzMjWfrNejDRO0bIQRkbRkpQcqUkyYnIYFxNMzp5whhgfTMeJ2SJ3OtFB81mpK8hflRW6QuEpkeBRapNLM7KkTaBO/jOk8goA) format("woff2")}
+.h{font-family:H,Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.s{font-family:S,Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.m{font-family:M,"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.spin{transform-origin:0 0}
+.float,.glow,.streak{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:no-preference){
+.spin{animation:spin 16s linear infinite}
+.float{animation:float 7s ease-in-out infinite}
+.glow{animation:breathe 7s ease-in-out infinite}
+.streak{animation:drift 9s ease-in-out infinite}
+.st2{animation-duration:11s;animation-delay:-3s}
+.st3{animation-duration:13s;animation-delay:-6s}
+.st4{animation-duration:10s;animation-delay:-8s}
+.sv{animation-name:driftv}
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translateY(-3px)}50%{transform:translateY(4px)}}
+@keyframes breathe{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes drift{0%,100%{opacity:.25;transform:translateX(-22px)}50%{opacity:1;transform:translateX(22px)}}
+@keyframes driftv{0%,100%{opacity:.25;transform:translateY(-18px)}50%{opacity:1;transform:translateY(18px)}}
+</style>
+<defs>
+<linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb84a"/><stop offset="0.55" stop-color="#f08a24"/><stop offset="1" stop-color="#e2531f"/></linearGradient>
+<linearGradient id="og" x1="675.0025390625" y1="0" x2="799.1775390624999" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb84a"/><stop offset="0.55" stop-color="#f08a24"/><stop offset="1" stop-color="#e2531f"/></linearGradient>
+<linearGradient id="sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffb84a" stop-opacity="0"/><stop offset=".5" stop-color="#ffb84a"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></linearGradient>
+<linearGradient id="sv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb84a" stop-opacity="0"/><stop offset=".5" stop-color="#ffb84a"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></linearGradient>
+<radialGradient id="g1"><stop offset="0" stop-color="#f08a24" stop-opacity="0.24"/><stop offset="1" stop-color="#f08a24" stop-opacity="0"/></radialGradient>
+<radialGradient id="g2"><stop offset="0" stop-color="#ffb84a" stop-opacity="0.120"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient>
+<radialGradient id="g3"><stop offset="0" stop-color="#f08a24" stop-opacity="0.096"/><stop offset="1" stop-color="#f08a24" stop-opacity="0"/></radialGradient>
+<radialGradient id="fade" cx=".5" cy=".4" r=".62"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".6" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<mask id="gm"><rect width="1280" height="600" fill="url(#fade)"/></mask>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse" x="0.0" y="6"><path d="M40 0H0V40" fill="none" stroke="#29251f" stroke-width="1"/></pattern>
+<filter id="blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="20"/></filter>
+<filter id="dotblur" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<clipPath id="card"><rect width="1280" height="600" rx="24"/></clipPath>
+</defs>
+<g clip-path="url(#card)">
+<rect width="1280" height="600" fill="#0e0d0b"/>
+<rect width="1280" height="600" fill="url(#grid)" mask="url(#gm)"/>
+<circle cx="340" cy="100" r="320" fill="url(#g2)"/>
+<circle cx="1000" cy="360" r="330" fill="url(#g3)"/>
+<circle class="glow" cx="640.0" cy="180" r="250" fill="url(#g1)"/>
+<rect class="streak " x="440" y="82" width="170" height="1.2" fill="url(#sh)"/>
+<rect class="streak st2" x="214" y="90" width="1.2" height="140" fill="url(#sv)"/>
+<rect class="streak st3" x="1010" y="230" width="180" height="1.2" fill="url(#sh)"/>
+<rect class="streak st4" x="1004" y="58" width="1.2" height="130" fill="url(#sv)"/>
+<rect class="streak st2" x="900" y="306" width="150" height="1.2" fill="url(#sh)"/>
+<rect class="streak st3" x="236" y="294" width="1.2" height="120" fill="url(#sv)"/>
+<path d="M480.0,200 A160,50 0 0 1 800.0,200" fill="none" stroke="#ffb84a" stroke-opacity=".55" stroke-width="1.3"/>
+<path d="M490.0,200 A150,46 0 0 1 790.0,200" fill="none" stroke="#ffb84a" stroke-opacity=".28" stroke-width="1"/>
+<g class="float">
+<g transform="translate(541.72 79.20) scale(8.4)" opacity="0.55" filter="url(#blur)"><polygon points="1.5,2 7.8,2 22.5,22 16.2,22" fill="#f08a24"/><polygon points="0.93,21.65 6.37,21.65 12.25,13.6 9.3,10.1" fill="none" stroke="#f08a24" stroke-width="0.7"/></g>
+<g transform="translate(541.72 79.20) scale(8.4)"><polygon points="0.93,21.65 6.37,21.65 12.25,13.6 9.3,10.1" fill="none" stroke="url(#lg)" stroke-width="0.7" stroke-linejoin="miter"/><polygon points="1.5,2 7.8,2 22.5,22 16.2,22" fill="url(#lg)"/></g>
+</g>
+<path d="M800.0,200 A160,50 0 0 1 480.0,200" fill="none" stroke="#ffb84a" stroke-opacity=".7" stroke-width="1.3"/>
+<path d="M790.0,200 A150,46 0 0 1 490.0,200" fill="none" stroke="#ffb84a" stroke-opacity=".35" stroke-width="1"/>
+<g transform="translate(640.0 200) scale(1 0.3125)"><g class="spin">
+<circle cx="160" cy="0" r="9" fill="#ffb84a" opacity=".7" filter="url(#dotblur)"/>
+<circle cx="160" cy="0" r="5.5" fill="#f08a24"/>
+</g></g>
+<rect x="352.0" y="325" width="56" height="1.2" fill="url(#sh)"/>
+<rect x="872.0" y="325" width="56" height="1.2" fill="url(#sh)"/>
+<text class="m" x="642.2" y="330" text-anchor="middle" font-size="14.5" font-weight="500" letter-spacing="4.4" fill="#ffcf7d">THE MISO TOOLCHAIN, IN ONE BINARY</text>
+<text class="h" x="641.7" y="428" text-anchor="middle" font-size="86" font-weight="800" letter-spacing="-3.4" fill="#f3efe7">miso <tspan fill="url(#og)">CLI</tspan></text>
+<text class="s" x="640.0" y="482" text-anchor="middle" font-size="23" font-weight="500" fill="#cfc8bc">Build, serve and type check miso apps, with MicroHs built in.</text>
+<rect x="307.0" y="514" width="131.0" height="36" rx="18.0" fill="#ffb84a" fill-opacity="0.14" stroke="#ffb84a" stroke-opacity=".35"/>
+<text class="m" x="372.5" y="537.5" text-anchor="middle" font-size="15" font-weight="500" fill="#ffcf7d">WebAssembly</text>
+<rect x="450.0" y="514" width="122.0" height="36" rx="18.0" fill="#ffb84a" fill-opacity="0.14" stroke="#ffb84a" stroke-opacity=".35"/>
+<text class="m" x="511.0" y="537.5" text-anchor="middle" font-size="15" font-weight="500" fill="#ffcf7d">JavaScript</text>
+<rect x="584.0" y="514" width="86.0" height="36" rx="18.0" fill="#ffb84a" fill-opacity="0.14" stroke="#ffb84a" stroke-opacity=".35"/>
+<text class="m" x="627.0" y="537.5" text-anchor="middle" font-size="15" font-weight="500" fill="#ffcf7d">native</text>
+<rect x="682.0" y="514" width="59.0" height="36" rx="18.0" fill="#ffb84a" fill-opacity="0.14" stroke="#ffb84a" stroke-opacity=".35"/>
+<text class="m" x="711.5" y="537.5" text-anchor="middle" font-size="15" font-weight="500" fill="#ffcf7d">iOS</text>
+<rect x="753.0" y="514" width="95.0" height="36" rx="18.0" fill="#ffb84a" fill-opacity="0.14" stroke="#ffb84a" stroke-opacity=".35"/>
+<text class="m" x="800.5" y="537.5" text-anchor="middle" font-size="15" font-weight="500" fill="#ffcf7d">Android</text>
+<rect x="860.0" y="514" width="113.0" height="36" rx="18.0" fill="#ffb84a" fill-opacity="0.14" stroke="#ffb84a" stroke-opacity=".35"/>
+<text class="m" x="916.5" y="537.5" text-anchor="middle" font-size="15" font-weight="500" fill="#ffcf7d">HarmonyOS</text>
+</g>
+<rect x=".5" y=".5" width="1279" height="599" rx="23.5" fill="none" stroke="#29251f"/>
+</svg>
