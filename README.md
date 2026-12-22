@@ -455,7 +455,7 @@ The release tarball is laid out as an mhs installation:
 ```
 miso-aarch64-darwin/
   bin/miso, bin/cpphs (for modules with CPP)
-  mhs-0.16.12.0/       the package database: base, containers, mtl, ..., and the runtime sources
+  mhs-0.18.3.0/        the package database: base, containers, mtl, ..., and the runtime sources
     miso-default         the miso of the release: its repository, commit, version and flags
     miso-prebuilt/       that miso, built (installed in a project that locks it)
     miso-sources/        the source of its libraries and of miso, to build them again
