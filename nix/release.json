@@ -9,6 +9,10 @@
       "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.0/miso-aarch64-linux.tar.gz",
       "sha256": "602a34a1032e48665119cec0b8e04b7464af1061cd1f6b92ce37bd69d863af2c"
     },
+    "aarch64-darwin": {
+      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.0/miso-aarch64-darwin.tar.gz",
+      "sha256": "e3ca1885b7814b36711165e6c49fa868b255359a546b98371f85b8f77512928e"
+    },
     "x86_64-darwin": {
       "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.0/miso-x86_64-darwin.tar.gz",
       "sha256": "1759e0a1971acfb0ab4fde0b6d0872585ae7c9974ed7f90521d479beb0b9750f"
