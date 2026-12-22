@@ -6,10 +6,11 @@ module Miso.CLI.Progress
   ( logged
   , buildLog
   , showLog
+  , colorErrors
   ) where
 
 import Control.Monad (unless, when)
-import Data.Char (toLower)
+import Data.Char (isDigit, toLower)
 import Data.List (isInfixOf, isPrefixOf)
 import Foreign.C.String (CString, withCAString)
 import Foreign.C.Types (CInt (..), CLong (..))
@@ -81,7 +82,43 @@ logged tick label logFile cmd = do
 showLog :: FilePath -> IO ()
 showLog logFile = do
   out <- readFile' logFile
-  putStr (unlines (filter (not . isVerbose) (lines out)))
+  putStr . unlines =<< colorErrors (filter (not . isVerbose) (lines out))
+
+-- | mhs's errors in the colors mhs gives them on a terminal, which it
+-- leaves out when its output goes to a file, as miso's does: the
+-- location in bold, error: in red, the type expected in green and the
+-- one found in red, and the line of source behind a blue gutter, with a
+-- red caret.  Only on a terminal, and not with NO_COLOR (Miso.CLI.Color).
+colorErrors :: [String] -> IO [String]
+colorErrors = go False
+  where
+    go _ [] = pure []
+    go mismatch (l : ls) = do
+      (l', mismatch') <- line mismatch l
+      (l' :) <$> go mismatch' ls
+    line mismatch l
+      -- "   |", "28 |   , text n" and "   |          ^" (first: the source may say anything)
+      | Just (pre, rest) <- split " |" l, not (null pre), all (== ' ') pre || all isDigit pre
+      , null rest || take 1 rest == " " = do
+          g <- colored 1 [Blue] (pre ++ " |" ++ take 1 rest)
+          let src = drop 1 rest
+              (pad, caret) = span (`elem` " \t") src
+          if all (== ' ') pre && caret == "^"
+            then (\c -> (g ++ pad ++ c, False)) <$> colored 1 [Bold, Red] "^"
+            else pure (g ++ src, False)
+      -- app/Main.hs:28:10: error: type mismatch (or mhs: error: ...)
+      | Just (at, what) <- split ": error: " l, not (null at), take 1 at /= " " = do
+          at' <- if at == "mhs" then pure at else colored 1 [Bold] at
+          e <- colored 1 [Bold, Red] "error:"
+          pure (at' ++ ": " ++ e ++ " " ++ what, " mismatch" `isSuffixOf'` what)
+      | mismatch, Just t <- after "    expected: " l = (\t' -> ("    expected: " ++ t', True)) <$> colored 1 [Green] t
+      | mismatch, Just t <- after "    actual:   " l = (\t' -> ("    actual:   " ++ t', True)) <$> colored 1 [Bold, Red] t
+      | otherwise = pure (l, False)
+    split p = go' []
+      where
+        go' acc r
+          | p `isPrefixOf` r = Just (reverse acc, drop (length p) r)
+          | otherwise = case r of { [] -> Nothing; c : r' -> go' (c : acc) r' }
 
 -- | The line down the left of the build's lines: a box-drawing one, or
 -- without a UTF-8 locale, an ASCII one.
