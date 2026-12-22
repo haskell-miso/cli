@@ -1,0 +1,782 @@
+/* The miso CLI's website: haskell-miso.org's paper, ink and amber, with
+   Inter and JetBrains Mono, as supabase.haskell-miso.org has them.  Dark
+   follows the system. */
+
+:root {
+  color-scheme: light dark;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --bg: #fbfaf7;
+  --bg-elev: #ffffff;
+  --bg-sunk: #f2efe8;
+  --ink: #16140f;
+  --ink-2: #4b463e;
+  --muted: #6f695f;
+  --line: #e7e2d9;
+  --line-strong: #d3cdc1;
+  --accent: #e8890c;
+  --accent-ink: #8a4a05;
+  --accent-soft: rgba(232, 137, 12, 0.12);
+  /* the headline's second line: the logo's gradient, darker on paper */
+  --grad: linear-gradient(100deg, #e07a0a, #d4561c 60%, #b8400f);
+  --glow-miso: rgba(240, 138, 36, 0.2);
+  --grid: rgba(22, 20, 15, 0.06);
+
+  --code-bg: #f6f3ec;
+  --code-fg: #23201a;
+  --code-line: #e3ddd0;
+  --tk-kw: #b3541e;
+  --tk-type: #0d6296;
+  --tk-str: #497c1c;
+  --tk-comment: #7a7262;
+  --tk-num: #96690a;
+  --tk-op: #a4553a;
+  --tk-cmd: #8a4a05;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e0d0b;
+    --bg-elev: #161412;
+    --bg-sunk: #1a1815;
+    --ink: #f3efe7;
+    --ink-2: #cfc8bc;
+    --muted: #958d81;
+    --line: #29251f;
+    --line-strong: #3b352d;
+    --accent: #ffb84a;
+    --accent-ink: #ffcf7d;
+    --accent-soft: rgba(255, 184, 74, 0.12);
+    --grad: linear-gradient(100deg, #ffb84a, #f08a24 55%, #e2531f);
+    --glow-miso: rgba(255, 160, 60, 0.2);
+    --grid: rgba(243, 239, 231, 0.05);
+
+    --code-bg: #0a0908;
+    --code-fg: #ece6da;
+    --code-line: #221f1a;
+    --tk-kw: #ff9b57;
+    --tk-type: #8fd3ff;
+    --tk-str: #c8e79a;
+    --tk-comment: #8b847a;
+    --tk-num: #ffd166;
+    --tk-op: #f2b8a0;
+    --tk-cmd: #ffcf7d;
+  }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+h2 {
+  margin: 0 0 16px;
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+p code {
+  padding: 1px 6px;
+  font: 0.875em var(--mono);
+  background: var(--bg-sunk);
+  border-radius: 5px;
+}
+
+main {
+  overflow-x: clip;
+}
+
+main > section {
+  width: min(1080px, 100% - 48px);
+  margin: 0 auto;
+}
+
+/* the bar along the top */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 max(24px, (100% - 1080px) / 2);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+/* haskell-miso.org's lambda, in the text's colour */
+.brand .mark {
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  -webkit-mask: url(lambda.svg) center / contain no-repeat;
+  mask: url(lambda.svg) center / contain no-repeat;
+}
+
+.version {
+  padding: 4px 8px;
+  font: 500 12px/1 var(--mono);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.topbar nav {
+  display: flex;
+  gap: 24px;
+  margin-left: auto;
+}
+
+.topbar nav a {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.topbar nav a:hover {
+  color: var(--ink);
+}
+
+/* what it is, how to get it, and a terminal that uses it */
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding: 64px 0 88px;
+  text-align: center;
+}
+
+/* haskell-miso.org's grid, fading out from the headline, and an amber glow
+   behind the terminal */
+.hero::before,
+.hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -64px calc(50% - 50vw) 0;
+  pointer-events: none;
+}
+
+.hero::before {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: calc(50% - 24px) 0;
+  -webkit-mask-image: radial-gradient(ellipse 760px 460px at 50% 180px, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 760px 460px at 50% 180px, #000 30%, transparent 75%);
+}
+
+.hero::after {
+  background: radial-gradient(620px 360px at 50% calc(100% - 300px), var(--glow-miso), transparent 70%);
+}
+
+/* the release */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 5px 16px 5px 5px;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--ink-2);
+  text-decoration: none;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+}
+
+.pill:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.pill-tag {
+  flex: none;
+  padding: 4px 10px;
+  font: 500 12px/1 var(--mono);
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+
+.hero h1 {
+  margin: 28px auto 0;
+  font-size: clamp(48px, 8.4vw, 92px);
+  line-height: 0.98;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.hero h1 span {
+  display: block;
+}
+
+.hero h1 .grad {
+  padding-bottom: 0.06em;
+  color: transparent;
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.lede {
+  max-width: 620px;
+  margin: 24px auto 0;
+  font-size: 19px;
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 22px;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--bg-elev);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+}
+
+.button:hover {
+  border-color: var(--ink);
+}
+
+.button.primary {
+  color: #16140f;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.button.primary:hover {
+  border-color: var(--accent);
+  filter: brightness(1.06);
+}
+
+.github {
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: url(github.svg) center / contain no-repeat;
+  mask: url(github.svg) center / contain no-repeat;
+}
+
+/* the command, as it is typed */
+.install-line {
+  display: inline-block;
+  max-width: 100%;
+  margin: 32px 0 0;
+  padding: 14px 22px;
+  overflow-x: auto;
+  font: 15px/1.5 var(--mono);
+  color: var(--code-fg);
+  text-align: left;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-variant-ligatures: none;
+}
+
+.install-line .prompt {
+  color: var(--accent-ink);
+  user-select: none;
+}
+
+/* the targets, as supabase.com has its customers */
+.builds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 24px;
+  margin: 36px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.builds span {
+  font: 500 14px var(--mono);
+  color: var(--ink-2);
+}
+
+/* the recording: new, build, dev and watch */
+.terminal {
+  display: block;
+  max-width: 880px;
+  margin: 56px auto 0;
+}
+
+.terminal img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow:
+    0 30px 80px -30px rgba(20, 18, 16, 0.35),
+    0 0 0 1px var(--line);
+}
+
+@media (prefers-color-scheme: dark) {
+  .terminal img {
+    box-shadow:
+      0 30px 90px -30px rgba(0, 0, 0, 0.8),
+      0 0 120px -40px rgba(255, 150, 50, 0.35);
+  }
+}
+
+/* code */
+.code {
+  margin: 0;
+  padding: 20px 24px;
+  overflow-x: auto;
+  font: 14px/1.7 var(--mono);
+  color: var(--code-fg);
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.code code {
+  font: inherit;
+}
+
+/* what is typed, not ligatures (-> and .= as they are) */
+.code,
+p code {
+  font-variant-ligatures: none;
+}
+
+.tk-kw { color: var(--tk-kw); }
+.tk-type { color: var(--tk-type); }
+.tk-str { color: var(--tk-str); }
+.tk-comment { color: var(--tk-comment); font-style: italic; }
+.tk-num { color: var(--tk-num); }
+.tk-op { color: var(--tk-op); }
+.tk-cmd { color: var(--tk-cmd); font-weight: 500; }
+
+.tk-prompt { color: var(--accent-ink); }
+
+/* the sections */
+main > section + section {
+  padding: 64px 0;
+  border-top: 1px solid var(--line);
+}
+
+.intro {
+  max-width: 680px;
+  margin: 0;
+  font-size: 18px;
+  color: var(--ink-2);
+}
+
+/* what it does, a row each */
+.inside {
+  padding-bottom: 24px !important;
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 48px;
+  align-items: start;
+  padding: 40px 0;
+}
+
+.feature + .feature {
+  border-top: 1px solid var(--line);
+}
+
+.inside .intro {
+  margin-bottom: 16px;
+}
+
+h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.feature p {
+  margin: 0 0 16px;
+  color: var(--ink-2);
+}
+
+.feature-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.feature-links a,
+.fields-note a,
+.intro a,
+.templates a,
+.install a,
+.targets td a {
+  color: var(--accent-ink);
+  text-underline-offset: 4px;
+}
+
+.feature-links a {
+  font: 500 13px/1 var(--mono);
+}
+
+/* the targets */
+.table {
+  margin-top: 32px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+th,
+td {
+  padding: 16px 20px;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--line);
+}
+
+thead th {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg-sunk);
+  border-top: 0;
+}
+
+tbody th {
+  white-space: nowrap;
+}
+
+tbody th code {
+  font: 600 14px var(--mono);
+  color: var(--accent-ink);
+}
+
+tbody th .note {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+td {
+  color: var(--ink-2);
+}
+
+td code,
+dd code,
+.templates p code,
+.install p code {
+  padding: 1px 6px;
+  font: 0.875em var(--mono);
+  background: var(--bg-sunk);
+  border-radius: 5px;
+}
+
+/* a command or a path, on one line */
+p code,
+td code,
+dd code {
+  white-space: nowrap;
+}
+
+/* miso.yml: the example beside what each field means */
+.yml-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 48px;
+  align-items: start;
+  margin-top: 32px;
+}
+
+.yml-grid figure {
+  position: sticky;
+  top: 24px;
+  margin: 0;
+}
+
+.yml-grid figcaption {
+  margin-bottom: 10px;
+}
+
+.file-name {
+  font: 500 13px/1 var(--mono);
+  color: var(--ink);
+}
+
+.yml-grid .code {
+  font-size: 13.5px;
+}
+
+.field-group + .field-group {
+  margin-top: 28px;
+}
+
+.field-group h3 {
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+
+dl {
+  margin: 0;
+}
+
+.field-group dt + dd {
+  margin-bottom: 12px;
+}
+
+.field-group dt code {
+  font: 500 13.5px var(--mono);
+  color: var(--tk-kw);
+}
+
+dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.fields-note {
+  margin: 28px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.fields-note code {
+  font: 0.875em var(--mono);
+}
+
+/* every command, as miso help groups them */
+.command-groups {
+  display: grid;
+  gap: 40px;
+  margin-top: 32px;
+}
+
+.command-group h3 {
+  margin-bottom: 4px;
+  font-size: 17px;
+}
+
+.command-group dl {
+  display: grid;
+  grid-template-columns: 22rem minmax(0, 1fr);
+}
+
+.command-group dt,
+.command-group dd {
+  margin: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.command-group dt {
+  padding-right: 24px;
+}
+
+.command-group dt a {
+  text-decoration: none;
+}
+
+.command-group dt a:hover code {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.command-group dt code {
+  font: 500 14px/1.6 var(--mono);
+  color: var(--ink);
+}
+
+/* the templates */
+.templates ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 28px 32px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.templates li > code {
+  font: 600 15px var(--mono);
+  color: var(--accent-ink);
+}
+
+.templates li p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+/* how to install it */
+.install-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 48px;
+  align-items: start;
+  margin-top: 8px;
+}
+
+.install p {
+  margin: 0 0 20px;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+
+.install .code {
+  margin-bottom: 20px;
+}
+
+.install h3 {
+  margin-bottom: 10px;
+  font-size: 17px;
+}
+
+ul.plain {
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+}
+
+ul.plain li {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+ul.plain li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+ul.plain code {
+  font: 0.875em var(--mono);
+}
+
+/* the bottom */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px 32px;
+  width: min(1080px, 100% - 48px);
+  margin: 0 auto;
+  padding: 32px 0 48px;
+  font-size: 14px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
+.footer p {
+  margin: 0;
+}
+
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.footer a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .feature,
+  .yml-grid,
+  .install-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .yml-grid figure {
+    position: static;
+  }
+
+  .command-group dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .command-group dd {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar nav {
+    gap: 16px;
+  }
+
+  .topbar nav .wide {
+    display: none;
+  }
+
+  .hero {
+    padding-top: 48px;
+  }
+
+  .lede {
+    font-size: 17px;
+  }
+
+  .install-line {
+    font-size: 13px;
+  }
+}
