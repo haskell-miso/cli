@@ -94,6 +94,7 @@ page version =
         , install
         ]
       , footer
+      , H.script_ [ P.src_ "copy.js" ] ""
       ]
     ]
   ]
@@ -132,8 +133,17 @@ hero version =
       \miso apps. MicroHs and MicroCabal are built in and miso comes \
       \prebuilt, so there is no GHC, Cabal or Nix to set up."
     ]
-  , H.pre_ [ P.class_ "install-line" ]
-    [ H.code_ [] [ H.span_ [ P.class_ "prompt", textProp "aria-hidden" "true" ] [ "$ " ], text installCommand ] ]
+  , H.div_ [ P.class_ "install-box" ]
+    [ H.pre_ [ P.class_ "install-line" ]
+      [ H.code_ [] [ H.span_ [ P.class_ "prompt", textProp "aria-hidden" "true" ] [ "$ " ], text installCommand ] ]
+    -- shown by copy.js, where the clipboard can be written
+    , H.button_
+      [ P.class_ "copy", P.type_ "button", P.title_ "Copy"
+      , textProp "aria-label" "Copy the install command", textProp "data-copy" installCommand
+      ]
+      [ H.span_ [ P.class_ "icon" ] [] ]
+    , H.span_ [ P.class_ "copy-toast", textProp "role" "status" ] [ H.span_ [ P.class_ "icon" ] [], "Copied" ]
+    ]
   , H.div_ [ P.class_ "actions" ]
     [ H.a_ [ P.class_ "button primary", P.href_ "#install" ] [ "Install" ]
     , H.a_ [ P.class_ "button", P.href_ manual ] [ "Read the manual" ]
