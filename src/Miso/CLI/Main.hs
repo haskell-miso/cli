@@ -4,10 +4,11 @@
 -- (miso mcabal ...) are linked in, and the project commands use them.
 module Miso.CLI.Main (main) where
 
-import Control.Exception (AsyncException (..), ErrorCall (..), catch, throwIO)
+import Control.Exception (AsyncException (..), ErrorCall (..), SomeException (..), catch, fromException, throwIO)
 import Control.Monad (filterM, forM, forM_, unless, when)
 import Data.Char (isAlpha, isAlphaNum, isDigit)
 import Data.List (intercalate, isInfixOf, isPrefixOf)
+import Data.Typeable (cast)
 import Foreign.C.Types (CInt (..))
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getCurrentDirectory, getHomeDirectory, getTemporaryDirectory, listDirectory, removeFile)
 import System.Environment (getArgs, lookupEnv, withArgs)
@@ -41,10 +42,13 @@ main = ((main' `catch` explainError) `catch` \e -> do
   hFlush stdout
   hFlush stderr
   c_exit (case e of { ExitSuccess -> 0; ExitFailure n -> fromIntegral n }))
-  -- Ctrl-C (miso watch waits in Haskell, where it arrives as an exception)
-  `catch` \e -> case e of
-    UserInterrupt -> putStrLn "" >> hFlush stdout >> c_exit 130
-    _ -> throwIO e
+  -- Ctrl-C (miso watch waits in Haskell, where it arrives as an exception).
+  -- MicroHs's runtime raises it as SomeException UserInterrupt, without the
+  -- SomeAsyncException that fromException looks for, so cast it too.
+  `catch` \e@(SomeException x) ->
+    if fromException e == Just UserInterrupt || cast x == Just UserInterrupt
+      then putStrLn "" >> hFlush stdout >> c_exit 130
+      else throwIO e
 
 -- | An error from the code miso runs in its own process (mcabal's, and
 -- System.Process's callCommand) said as miso says its own: "error: ...",
