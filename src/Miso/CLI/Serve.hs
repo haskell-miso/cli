@@ -199,9 +199,10 @@ filterM' :: (a -> IO Bool) -> [a] -> IO [a]
 filterM' p = fmap concat . mapM (\x -> (\b -> [ x | b ]) <$> p x)
 
 -- | mhs's error, as an editor reads it: "app/Main.hs": line 3, col 9: ...
--- becomes app/Main.hs:3:9: ..., without the uncaught exception around it.
+-- becomes app/Main.hs:3:9: ..., without the uncaught exception around it;
+-- in mhs's colors (colorErrors).
 errorText :: String -> IO String
-errorText out = unlines <$> mapM line (dropWhile (all (== ' ')) (filter (/= "No code generated") (lines out)))
+errorText out = unlines <$> (colorErrors =<< mapM line (dropWhile (all (== ' ')) (filter (/= "No code generated") (lines out))))
   where
     marker = "uncaught exception: error: "
     line l =
