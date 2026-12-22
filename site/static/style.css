@@ -300,25 +300,132 @@ main > section {
   mask: url(github.svg) center / contain no-repeat;
 }
 
-/* the command, as it is typed */
-.install-line {
+/* the command, as it is typed, with a copy button (copy.js), as on
+   haskell-miso.org */
+.install-box {
+  position: relative;
   display: inline-block;
   max-width: 100%;
   margin: 32px 0 0;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+/* the command scrolls on a narrow screen; the copy button stays beside it */
+.install-line {
+  display: block;
+  margin: 0;
   padding: 14px 22px;
   overflow-x: auto;
   font: 15px/1.5 var(--mono);
   color: var(--code-fg);
   text-align: left;
-  background: var(--code-bg);
-  border: 1px solid var(--line);
-  border-radius: 12px;
   font-variant-ligatures: none;
 }
 
 .install-line .prompt {
   color: var(--accent-ink);
   user-select: none;
+}
+
+.can-copy {
+  padding-right: 48px;
+}
+
+.can-copy .install-line {
+  padding-right: 12px;
+}
+
+.copy {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  display: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.can-copy .copy {
+  display: grid;
+}
+
+.copy:hover {
+  color: var(--ink);
+  background: var(--bg-sunk);
+  border-color: var(--line);
+}
+
+.copy .icon,
+.copy-toast .icon {
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: url(copy.svg) center / contain no-repeat;
+  mask: url(copy.svg) center / contain no-repeat;
+}
+
+.copied .copy {
+  color: #1aa889;
+}
+
+.copied .copy .icon,
+.copy-toast .icon {
+  -webkit-mask-image: url(check.svg);
+  mask-image: url(check.svg);
+}
+
+.copy-toast {
+  position: absolute;
+  top: -10px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font: 600 12.5px/1.2 var(--sans);
+  white-space: nowrap;
+  color: #fff;
+  background: #1aa889;
+  border-radius: 9px;
+  box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-100%) scale(0.9);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.copy-toast .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.copy-toast::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 19px;
+  border: 5px solid transparent;
+  border-top-color: #1aa889;
+}
+
+.copied .copy-toast {
+  opacity: 1;
+  transform: translateY(-100%) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-toast {
+    transition: none;
+  }
 }
 
 /* the targets, as supabase.com has its customers */
