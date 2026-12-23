@@ -46,6 +46,7 @@ jobs:
   # templates job
   docs:
     needs: [build]
+    if: ${{ !cancelled() }} # it needs only the x86_64-linux build, as site does
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -64,6 +65,10 @@ jobs:
   # with the emscripten miso's users get.
   templates:
     needs: build
+    # Each leg needs only its own build, as site does.  (A job's if cannot
+    # look at a matrix leg, so when the aarch64-darwin build did not run,
+    # that leg runs too, and fails to download its tarball.)
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -90,6 +95,7 @@ jobs:
   # as a new user installs it.
   supabase:
     needs: build
+    if: ${{ !cancelled() }} # it needs only the x86_64-linux build, as site does
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -122,6 +128,7 @@ jobs:
   # scripts/lynx-ios-test.sh); HarmonyOS built (running it needs a signed HAP).
   lynx-android:
     needs: build
+    if: ${{ !cancelled() }} # it needs only the x86_64-linux build, as site does
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -198,6 +205,7 @@ jobs:
 
   lynx-harmony:
     needs: build
+    if: ${{ !cancelled() }} # it needs only the x86_64-linux build, as site does
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
