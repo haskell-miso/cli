@@ -307,8 +307,11 @@ calls a sketch, so this command is experimental.  It gives:
 - completion of the top level names in scope.
 
 Names bound inside a definition (arguments, `let`, `where`) are not known to
-it.  A module with `{-# LANGUAGE CPP #-}` is not preprocessed: its first
-`#if` is a syntax error, whatever `cpp-options` says.
+it.  An open module with `{-# LANGUAGE CPP #-}` is not preprocessed: its
+first `#if` is a syntax error, whatever `cpp-options` says.  A module it
+imports is, with the `cpp-options`, `include-dirs` and the `-D` and `-I` of
+`mhs-options` of the component whose source dirs it is in.  Other
+`mhs-options` are not used.
 
 The project is the nearest `miso.yml`, in the current directory or one above
 it (an editor may start the server at the root of a repository, or beside
@@ -318,10 +321,16 @@ tool's, and modules in the source dirs of `miso.yml`.  It installs nothing:
 run `miso install` (or `miso build`) first, or an import of a dependency is
 an error.  With no `miso.yml` it has the packages that come with the tool.
 
+Restart the server after a change to `miso.yml`, or when a package it has
+loaded is replaced (`miso update`, `miso install`): it reads the source dirs
+when it starts, and keeps the modules and packages it has loaded.  A package
+that was missing is found at the next save.
+
 Started above the project (at the root of a repository that has the project
 in a directory of its own), it does not find it, and an import of miso is
 `Module not found`: have the editor start it in the project.  The Neovim
-configuration below does (`root_markers`); for Emacs,
+and Helix configurations below do (`root_markers` and `cwd`, and `roots`);
+for Emacs,
 `(setq project-vc-extra-root-markers '("miso.yml"))` makes the directory of
 `miso.yml` a project of its own.
 
@@ -329,11 +338,18 @@ configuration below does (`root_markers`); for Emacs,
 `-iDIR` (another source dir), `--lib-source=DIR` (where the sources of a
 package are, for go to definition into it).
 
-Set the server command of the editor to `miso lsp`.  Neovim (0.11 and
-later):
+Set the server command of the editor to `miso lsp`.  Neovim (0.11.3 and
+later; `cmd` is a function as 0.11 starts a plain command in Neovim's own
+directory, not in the project):
 
 ```lua
-vim.lsp.config('miso', { cmd = { 'miso', 'lsp' }, filetypes = { 'haskell' }, root_markers = { 'miso.yml' } })
+vim.lsp.config('miso', {
+  cmd = function(dispatchers, config)
+    return vim.lsp.rpc.start({ 'miso', 'lsp' }, dispatchers, { cwd = config.root_dir })
+  end,
+  filetypes = { 'haskell' },
+  root_markers = { 'miso.yml' },
+})
 vim.lsp.enable('miso')
 ```
 
@@ -352,6 +368,7 @@ args = ["lsp"]
 
 [[language]]
 name = "haskell"
+roots = ["miso.yml"]
 language-servers = ["miso"]
 ```
 

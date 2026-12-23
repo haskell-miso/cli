@@ -94,7 +94,8 @@ miso build            # public/index.js (target: browser)
 
 [docs/manual.md](docs/manual.md) describes each command in full: its
 arguments, what it writes, and when it fails.  Commands that work on a
-project read `miso.yml` in the current directory (not in a parent).
+project read `miso.yml` in the current directory (not in a parent;
+`miso lsp` alone looks above).
 
 | command | |
 |---|---|

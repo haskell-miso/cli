@@ -388,6 +388,29 @@ grep -q '"hoverProvider"' lsp.log || fail "miso lsp did not answer initialize" l
 # the source dirs of the project are in what -v logs
 (cd app && lspmsg '{"jsonrpc":"2.0","method":"exit"}' | miso lsp -v > /dev/null 2> ../lsp.err) || true
 grep -q 'srcPaths=\[".*app"\]' lsp.err || fail "miso lsp did not find the project from a directory below it" lsp.err
+# it checks a module as miso build does: a module of another source dir, and
+# its cpp-options, also when MISO_PROJECT names another project
+cp miso.yml miso.yml.before
+cp app/Main.hs Main.hs.before
+sed -e 's/^source-dirs: .*/source-dirs: [app, lsp-src]/' miso.yml.before > miso.yml
+echo 'cpp-options: [-DLSP_TEST]' >> miso.yml
+mkdir lsp-src
+printf '{-# LANGUAGE CPP #-}\nmodule LspTest where\n#ifdef LSP_TEST\nlspTest :: String\nlspTest = "cmds"\n#endif\n' > lsp-src/LspTest.hs
+printf 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n' > app/Main.hs
+miso build > build.log 2>&1 || fail "miso build with cpp-options failed" build.log
+lspopen() { # the server's answer to opening app/Main.hs with the text $1 (as JSON)
+  { lspmsg '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://'"$PWD"'/app/Main.hs","text":"'"$1"'"}}}'
+    lspmsg '{"jsonrpc":"2.0","id":1,"method":"shutdown"}'
+    lspmsg '{"jsonrpc":"2.0","method":"exit"}'; } | MISO_PROJECT="$tmp/initq" miso lsp -v > lsp.log 2> lsp.err || fail "miso lsp failed on a module" lsp.err
+}
+lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n'
+grep -q '"diagnostics":\[\]' lsp.log || fail "miso lsp has errors for a module that miso build builds" lsp.log
+grep -q 'pkgPaths=\[".*cmds/.miso/' lsp.err || fail "miso lsp took the packages of MISO_PROJECT, not of its project" lsp.err
+lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspNope\n'
+grep -q 'undefined value: lspNope' lsp.log || fail "miso lsp did not report an error" lsp.log
+mv miso.yml.before miso.yml
+mv Main.hs.before app/Main.hs
+rm -r lsp-src
 cp miso.yml miso.yml.before
 miso add split > add.log 2>&1 || fail "miso add split failed" add.log
 grep -q 'split' miso.yml || fail "miso add did not add split to miso.yml" miso.yml

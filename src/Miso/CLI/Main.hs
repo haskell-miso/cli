@@ -10,13 +10,12 @@ import Data.Char (isAlpha, isAlphaNum, isDigit)
 import Data.List (intercalate, isInfixOf, isPrefixOf)
 import Data.Typeable (cast)
 import Foreign.C.Types (CInt (..))
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getCurrentDirectory, getHomeDirectory, getTemporaryDirectory, listDirectory, removeFile, setCurrentDirectory)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getCurrentDirectory, getHomeDirectory, getTemporaryDirectory, listDirectory, removeFile)
 import System.Environment (getArgs, lookupEnv, withArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.IO (hFlush, stderr, stdout)
 import System.Process (system)
 
-import qualified LSP.Main as LSP
 import qualified MicroCabal.Main as MCabal
 import qualified MicroHs.Main as MHS
 import MicroHs.Compile (mhsVersion)
@@ -28,6 +27,7 @@ import Miso.CLI.Config
 import Miso.CLI.Deps
 import Miso.CLI.Docs (docs)
 import Miso.CLI.Doctor (doctor)
+import Miso.CLI.Lsp (lsp, lspCpphs)
 import Miso.CLI.Serve (dev, serve, watch)
 import Miso.CLI.Templates (licenseText, templateHosts, templateNames, templates)
 import Miso.CLI.Util
@@ -74,6 +74,12 @@ explainError (ErrorCallWithLocation msg loc) = failWith (explain msg)
 main' :: IO ()
 main' = do
   args <- getArgs
+  -- miso lsp's compiler runs us as its cpphs
+  asCpphs <- lspCpphs
+  maybe (command args) ($ args) asCpphs
+
+command :: [String] -> IO ()
+command args =
   case args of
     "mhs" : as         -> runMhs as
     "mcabal" : as      -> runMcabal as
@@ -332,29 +338,6 @@ repl = do
   -- mhs's line editor needs a terminal; from a pipe, plain lines (--stdin)
   tty <- isInputTerminal
   runMhs (args ++ ["--interactive"] ++ [ "--stdin" | not tty ])
-
--- | MicroHs's language server (mhs-lsp), for an editor to run: LSP on
--- stdin and stdout.  It finds packages as miso mhs does (the project's,
--- then the tool's), and modules in the source dirs of miso.yml; mhs-lsp
--- itself reads a .cabal file for those, which a project does not have.
--- Nothing is installed first, as miso repl does: stdout is the editor's.
---
--- The project is the nearest miso.yml, here or in a directory above (the
--- other commands look here only): an editor starts its server where it
--- likes, the root of the repository or the directory of the file.
-lsp :: [String] -> IO ()
-lsp as = do
-  here <- getCurrentDirectory
-  mroot <- above here
-  maybe (pure ()) setCurrentDirectory mroot
-  dirs <- maybe (pure []) (\root -> withConfig (\cfg -> pure [ root ++ "/" ++ d | d <- allSourceDirs cfg ])) mroot
-  setupCpphs
-  path <- packagePath
-  withArgs (path ++ map ("-i" ++) dirs ++ as) LSP.main
-  where
-    above d = do
-      ok <- doesFileExist (d ++ "/" ++ configFile)
-      if ok then pure (Just d) else if null d then pure Nothing else above (parent d)
 
 -- | Install a new release where this one is: run install.sh (the same
 -- download and checks as a first install) with MISO_HOME set to our
