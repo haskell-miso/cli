@@ -337,7 +337,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-      # Pin the release for nix (the flake's #release package): its tarballs
+      # Pin the release for nix (the flake's #miso package): its tarballs
       # and their sha256, in nix/release.json on main.  The tarballs are the
       # ones above; nothing is built again.
       - uses: actions/checkout@v5

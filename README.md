@@ -72,14 +72,16 @@ NixOS it says to install miso with nix instead, and installs nothing
 upgrade` of a miso installed there):
 
 ```sh
-nix profile install github:haskell-miso/cli#release   # the release, prebuilt
-nix profile install github:haskell-miso/cli           # built from source
+nix profile install github:haskell-miso/cli#miso   # the release, prebuilt
+nix profile install github:haskell-miso/cli        # built from source
 ```
 
-`#release` is the tarball of the latest GitHub release (the one `install.sh`
+`#miso` is the tarball of the latest GitHub release (the one `install.sh`
 downloads), pinned with its sha256 in `nix/release.json`, which the release
 workflow updates on main after each release.  Until the first release,
-`nix/release.json` is empty and there is no `#release`.
+`nix/release.json` is empty and there is no `#miso`.  (`#release` is the same
+package: `nix profile` names what it installs after the attribute, and
+`release` says little in `nix profile list`.)
 
 ```sh
 miso new counter      # a new project: miso.yml, app/Main.hs, static/index.html,

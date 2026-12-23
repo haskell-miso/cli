@@ -76,7 +76,9 @@
         # The release CI built, for nix: the tarball of the GitHub release in
         # nix/release.json (which the release workflow writes), unpacked.
         # The Linux binaries are static: nothing to build or patch.
-        #   nix profile install github:haskell-miso/cli#release
+        #   nix profile install github:haskell-miso/cli#miso
+        # (#miso, as nix profile names what it installs after the attribute;
+        # #release is the same package, its name before)
         release = builtins.fromJSON (builtins.readFile ./nix/release.json);
         hasRelease = release.version != null && release.assets ? ${system};
         miso-release = pkgs.stdenvNoCC.mkDerivation {
@@ -110,7 +112,7 @@
         packages = {
           default = miso-cli;
           inherit tarball;
-        } // pkgs.lib.optionalAttrs hasRelease { release = miso-release; };
+        } // pkgs.lib.optionalAttrs hasRelease { miso = miso-release; release = miso-release; };
         apps.default = {
           type = "app";
           program = "${miso-cli}/bin/miso";
