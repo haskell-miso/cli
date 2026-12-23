@@ -356,7 +356,7 @@ cd "$tmp"
 mkdir initq
 (cd initq && miso init --name other < /dev/null > init.log 2>&1) || fail "miso init without a terminal failed" initq/init.log
 grep -q '^name: other$' initq/miso.yml && grep -q '^license: BSD-3-Clause$' initq/miso.yml || fail "miso init did not take the defaults" initq/miso.yml
-# a native project: build (all, and by name), add, remove, watch, repl,
+# a native project: build (all, and by name), lsp, add, remove, watch, repl,
 # lint, clean
 cd "$tmp"
 miso new cmds > /dev/null
@@ -376,6 +376,14 @@ if miso docs --out > docs.log 2>&1; then fail "miso docs took --out without a DI
 grep -q 'expected miso docs \[--out DIR\] \[--no-types\]' docs.log || fail "no error for miso docs --out" docs.log
 if miso docs > docs.log 2>&1; then fail "miso docs documented a project with no library" docs.log; fi
 grep -q 'cmds has no library to document' docs.log || fail "no error for miso docs without a library" docs.log
+# lsp: the language server answers initialize, says what it does, and exits
+# on shutdown and exit (stdout is the protocol's: nothing else is on it)
+lspmsg() { printf 'Content-Length: %s\r\n\r\n%s' "${#1}" "$1"; }
+{ lspmsg '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  lspmsg '{"jsonrpc":"2.0","id":2,"method":"shutdown"}'
+  lspmsg '{"jsonrpc":"2.0","method":"exit"}'; } | miso lsp > lsp.log 2> lsp.err || fail "miso lsp failed" lsp.err
+grep -q '"hoverProvider"' lsp.log || fail "miso lsp did not answer initialize" lsp.log
+[ "$(head -c 15 lsp.log)" = "Content-Length:" ] || fail "miso lsp wrote something else on stdout first" lsp.log
 cp miso.yml miso.yml.before
 miso add split > add.log 2>&1 || fail "miso add split failed" add.log
 grep -q 'split' miso.yml || fail "miso add did not add split to miso.yml" miso.yml

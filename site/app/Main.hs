@@ -437,6 +437,7 @@ commands =
         , ("watch", "watch [NAME]", "Type check on every change, and show the first error")
         , ("lint", "lint [ARGS]", "Run hlint on the sources")
         , ("repl", "repl", "mhs, interactively, with the project's modules and packages")
+        , ("lsp", "lsp [ARGS]", "A language server for an editor: errors, types and completion (MicroHs's mhs-lsp, experimental)")
         , ("docs", "docs [--out DIR] [--no-types]", "A documentation site for the library, in docs/")
         , ("clean", "clean", "Remove what builds make: dist/, public/, .miso/ and the caches")
         ]

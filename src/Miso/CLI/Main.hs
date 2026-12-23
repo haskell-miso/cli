@@ -16,6 +16,7 @@ import System.Exit (ExitCode (..), exitWith)
 import System.IO (hFlush, stderr, stdout)
 import System.Process (system)
 
+import qualified LSP.Main as LSP
 import qualified MicroCabal.Main as MCabal
 import qualified MicroHs.Main as MHS
 import MicroHs.Compile (mhsVersion)
@@ -95,6 +96,7 @@ main' = do
     ["clean"]          -> clean
     "lint" : as        -> withConfig (lint as)
     ["repl"]           -> repl
+    "lsp" : as         -> lsp as
     ["install"]        -> withConfig installDeps
     "add" : ps@(_ : _) -> addDeps ps
     "remove" : ps@(_ : _) -> removeDeps ps
@@ -128,6 +130,7 @@ commands =
     , ("watch [NAME]", "type check on every change, and show the first error")
     , ("lint [ARGS]", "run hlint on the project's sources (.hlint.yaml configures it)")
     , ("repl", "mhs, interactively, with the project's sources")
+    , ("lsp [ARGS]", "a language server for an editor (mhs-lsp, experimental)")
     , ("docs [--out DIR] [--no-types]", "a documentation site for the library, in docs/")
     , ("clean", "remove what builds make (dist/, public/, .miso/, caches)")
     , ("templates", "list the templates of miso new")
@@ -329,6 +332,20 @@ repl = do
   -- mhs's line editor needs a terminal; from a pipe, plain lines (--stdin)
   tty <- isInputTerminal
   runMhs (args ++ ["--interactive"] ++ [ "--stdin" | not tty ])
+
+-- | MicroHs's language server (mhs-lsp), for an editor to run: LSP on
+-- stdin and stdout.  It finds packages as miso mhs does (the project's,
+-- then the tool's), and modules in the source dirs of miso.yml; mhs-lsp
+-- itself reads a .cabal file for those, which a project does not have.
+-- Nothing is installed first, as miso repl does: stdout is the editor's.
+lsp :: [String] -> IO ()
+lsp as = do
+  isProject <- doesFileExist configFile
+  root <- getCurrentDirectory
+  dirs <- if isProject then withConfig (pure . allSourceDirs) else pure []
+  setupCpphs
+  path <- packagePath
+  withArgs (path ++ [ "-i" ++ root ++ "/" ++ d | d <- dirs ] ++ as) LSP.main
 
 -- | Install a new release where this one is: run install.sh (the same
 -- download and checks as a first install) with MISO_HOME set to our
