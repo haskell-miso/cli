@@ -51,6 +51,7 @@ page version =
   , H.html_ [ P.lang_ "en" ]
     [ H.head_ []
       [ H.meta_ [ P.charset_ "utf-8" ]
+      , H.script_ [] themeScript
       , H.meta_ [ P.name_ "viewport", P.content_ "width=device-width, initial-scale=1" ]
       , H.title_ [] [ "miso CLI: the miso toolchain, in one binary" ]
       , H.meta_ [ P.name_ "description", P.content_ description ]
@@ -95,6 +96,7 @@ page version =
         ]
       , footer
       , H.script_ [ P.src_ "copy.js" ] ""
+      , H.script_ [ P.src_ "theme.js" ] ""
       ]
     ]
   ]
@@ -113,7 +115,21 @@ topbar version =
     , H.a_ [ P.href_ manual ] [ "Manual" ]
     , H.a_ [ P.href_ repo ] [ "GitHub" ]
     ]
+  -- shown by style.css when themeScript has set the theme; theme.js flips it
+  , H.button_
+    [ P.class_ "theme-toggle", P.type_ "button", P.title_ "Toggle theme"
+    , textProp "aria-label" "Toggle theme"
+    ]
+    [ H.span_ [ P.class_ "icon" ] [] ]
   ]
+-----------------------------------------------------------------------------
+-- | Before the page is drawn: the theme chosen with the switch, or else the
+-- system's, as data-theme on <html> (as on haskell-miso.org).
+themeScript :: MisoString
+themeScript =
+  "(function(){var t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';\
+  \try{var s=localStorage.getItem('miso.theme');if(s==='light'||s==='dark')t=s;}catch(e){}\
+  \document.documentElement.setAttribute('data-theme',t);})();"
 -----------------------------------------------------------------------------
 -- | What it is, how to get it, and a terminal that uses it: a recording of
 -- miso new, build, dev and watch (demo/, drawn as an animated SVG).
@@ -158,18 +174,17 @@ hero version =
     , H.span_ [] [ "Android" ]
     , H.span_ [] [ "HarmonyOS" ]
     ]
-  -- dark follows the system, as the page does
-  , H.picture_ [ P.class_ "terminal" ]
-    [ H.source_ [ P.media_ "(prefers-color-scheme: dark)", textProp "srcset" "terminal-dark.svg" ]
-    , H.img_
-      [ P.src_ "terminal-light.svg", P.width_ "668", P.height_ "472"
-      , P.alt_ "A terminal: miso new hello makes a project, miso build compiles it to \
-               \WebAssembly, miso dev serves it and rebuilds and reloads the page after \
-               \an edit, and miso watch shows a type error with its line, then All good \
-               \once it is fixed."
-      ]
+  -- one for each theme, shown by style.css
+  , H.div_ [ P.class_ "terminal" ]
+    [ H.img_ [ P.class_ c, P.src_ ("terminal-" <> c <> ".svg"), P.width_ "668", P.height_ "472", P.alt_ alt ]
+    | c <- [ "light", "dark" ]
     ]
   ]
+  where
+    alt = "A terminal: miso new hello makes a project, miso build compiles it to \
+          \WebAssembly, miso dev serves it and rebuilds and reloads the page after \
+          \an edit, and miso watch shows a type error with its line, then All good \
+          \once it is fixed."
 -----------------------------------------------------------------------------
 -- | What the tool does, a row each.
 inside :: Html
