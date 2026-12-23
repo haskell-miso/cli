@@ -649,3 +649,25 @@ a.hl-link:hover { text-decoration: none; border-bottom-style: solid; background:
 }
 .icon-list { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/%3E%3C/svg%3E"); }
 .nav-module .icon { vertical-align: -3px; margin-right: 4px; }
+
+/* A phone: smaller type, so that a line holds more than a few words */
+
+@media (max-width: 560px) {
+  .app { font-size: 14px; line-height: 1.6; }
+  .content { padding: 22px 14px 72px; }
+  .hero-title { font-size: 32px; }
+  .lead { font-size: 16px; }
+  .module-title { font-size: 24px; }
+  .module-doc { font-size: 14px; }
+  .doc-heading { font-size: 15.5px; margin-top: 18px; }
+  .section-heading { font-size: 19px; margin-top: 36px; }
+  h3.section-heading { font-size: 16.5px; }
+  .doc ul, .doc ol { padding-left: 18px; }
+  .decl-name { font-size: 14.5px; }
+  .signature, .sub-sig, .index-name code { font-size: 12.5px; }
+  .code, .example, .arg-type, .instance-head code { font-size: 12px; }
+  .card-title { font-size: 15px; }
+  .card-text, .sub-doc, .arg-doc, .instance .doc, .doc table { font-size: 13px; }
+  .stat strong { font-size: 17px; }
+  .stat span { font-size: 13px; }
+}
