@@ -275,8 +275,13 @@ jobs:
   # The website (site/, https://cli.haskell-miso.org/), with the x86_64-linux
   # build: miso run renders its page, and site/build.sh fails when the page
   # leaves out a command of this build's miso help.  deploy-site publishes it.
+  # It needs only that build, so it runs whatever the others did: an
+  # aarch64-darwin build cancelled for want of a macOS runner must not hold
+  # the website back.  (If the x86_64-linux build failed, there is no
+  # tarball to download, and this fails.)
   site:
     needs: [build]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -298,7 +303,9 @@ jobs:
 
   # The website on GitHub Pages, from main
   deploy-site:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # (needs.site.result, as by default a job also waits on its needs' needs:
+    # here every build)
+    if: ${{ !cancelled() && needs.site.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     needs: [site]
     runs-on: ubuntu-latest
     permissions:
