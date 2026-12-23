@@ -58,11 +58,11 @@
     "microcabal": {
       "flake": false,
       "locked": {
-        "lastModified": 1791183108,
-        "narHash": "sha256-HgO65DycYCZy8jlH/+Wsrd9gA5Ktppqio8A04Z8rvvQ=",
+        "lastModified": 1797859749,
+        "narHash": "sha256-DJvGi20C0+dm/jY89T+wBiEqYOSCWDFAuoYz7M4JA8A=",
         "owner": "augustss",
         "repo": "MicroCabal",
-        "rev": "50d46256e077295f0e4d4d374af9a837ba812569",
+        "rev": "4b9b1448f6dce97eae4a8dd5b867af7bb4042384",
         "type": "github"
       },
       "original": {

@@ -109,7 +109,8 @@ needsInstall :: MC.Env -> [String] -> String -> IO Bool
 needsInstall env bundled n
   | n `elem` bundled = pure False
   | otherwise = do
-      available <- MC.doesPkgExist (MC.backend env) env n
+      -- (Nothing when it is there, else why not)
+      available <- (== Nothing) <$> MC.doesPkgExist (MC.backend env) env n
       if not available then pure True else installedHere
   where
     installedHere = do
