@@ -33,6 +33,7 @@
   --tk-num: #96690a;
   --tk-op: #a4553a;
   --tk-cmd: #8a4a05;
+  --tk-err: #c0391b;
 }
 
 /* the theme: the system's, or the one chosen with the switch in the top
@@ -69,6 +70,7 @@
   --tk-num: #ffd166;
   --tk-op: #f2b8a0;
   --tk-cmd: #ffcf7d;
+  --tk-err: #ff8a73;
 }
 
 *, *::before, *::after {
@@ -553,6 +555,9 @@ p code {
 .tk-cmd { color: var(--tk-cmd); font-weight: 500; }
 
 .tk-prompt { color: var(--accent-ink); }
+/* mhs's errors: the location in bold, error: and what was found in red */
+.tk-loc { font-weight: 700; }
+.tk-err { color: var(--tk-err); font-weight: 700; }
 
 /* the sections */
 main > section + section {
