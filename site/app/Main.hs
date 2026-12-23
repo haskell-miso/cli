@@ -520,7 +520,7 @@ install =
           "curl -fsSL https://haskell-miso.org/download | sh\n\
           \\n\
           \# or with nix\n\
-          \nix profile install github:haskell-miso/cli#release"
+          \nix profile install github:haskell-miso/cli#miso"
       , H.p_ []
         [ H.code_ [] [ "miso upgrade" ], " installs a new release in place, and "
         , H.code_ [] [ "miso uninstall" ], " removes it."
