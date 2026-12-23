@@ -40,7 +40,8 @@ needs [emscripten](https://emscripten.org) (`emcc`).  Without it, change
 - Commands that work on a project (everything but `new`, `templates`,
   `init`, `serve`, `repl`, `lsp`, `list`, `doctor`, `upgrade`, `uninstall`,
   `version`, `help`, `mhs` and `mcabal`) read `miso.yml` in the current
-  directory (not in a parent directory), and fail without one.
+  directory (not in a parent directory; `lsp` alone looks above), and fail
+  without one.
 - Output: `==>` lines say what miso is doing or has done, `->` lines are
   steps of it; `warning:` and `error:` go to standard error.  Colors are
   used on a terminal; `NO_COLOR=1` turns them off.
@@ -306,13 +307,23 @@ calls a sketch, so this command is experimental.  It gives:
 - completion of the top level names in scope.
 
 Names bound inside a definition (arguments, `let`, `where`) are not known to
-it.
+it.  A module with `{-# LANGUAGE CPP #-}` is not preprocessed: its first
+`#if` is a syntax error, whatever `cpp-options` says.
 
-Run in a project's directory (an editor starts it in the workspace), it
-finds packages as `miso build` does, the project's in `.miso/` and then the
+The project is the nearest `miso.yml`, in the current directory or one above
+it (an editor may start the server at the root of a repository, or beside
+the file; the other commands look in the current directory only).  It finds
+packages as `miso build` does, the project's in `.miso/` and then the
 tool's, and modules in the source dirs of `miso.yml`.  It installs nothing:
 run `miso install` (or `miso build`) first, or an import of a dependency is
-an error.  Outside a project it has the packages that come with the tool.
+an error.  With no `miso.yml` it has the packages that come with the tool.
+
+Started above the project (at the root of a repository that has the project
+in a directory of its own), it does not find it, and an import of miso is
+`Module not found`: have the editor start it in the project.  The Neovim
+configuration below does (`root_markers`); for Emacs,
+`(setq project-vc-extra-root-markers '("miso.yml"))` makes the directory of
+`miso.yml` a project of its own.
 
 `ARGS` go to `mhs-lsp`: `--on-change`, `-v` (log each check on stderr),
 `-iDIR` (another source dir), `--lib-source=DIR` (where the sources of a

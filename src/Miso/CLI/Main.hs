@@ -10,7 +10,7 @@ import Data.Char (isAlpha, isAlphaNum, isDigit)
 import Data.List (intercalate, isInfixOf, isPrefixOf)
 import Data.Typeable (cast)
 import Foreign.C.Types (CInt (..))
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getCurrentDirectory, getHomeDirectory, getTemporaryDirectory, listDirectory, removeFile)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getCurrentDirectory, getHomeDirectory, getTemporaryDirectory, listDirectory, removeFile, setCurrentDirectory)
 import System.Environment (getArgs, lookupEnv, withArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.IO (hFlush, stderr, stdout)
@@ -338,14 +338,23 @@ repl = do
 -- then the tool's), and modules in the source dirs of miso.yml; mhs-lsp
 -- itself reads a .cabal file for those, which a project does not have.
 -- Nothing is installed first, as miso repl does: stdout is the editor's.
+--
+-- The project is the nearest miso.yml, here or in a directory above (the
+-- other commands look here only): an editor starts its server where it
+-- likes, the root of the repository or the directory of the file.
 lsp :: [String] -> IO ()
 lsp as = do
-  isProject <- doesFileExist configFile
-  root <- getCurrentDirectory
-  dirs <- if isProject then withConfig (pure . allSourceDirs) else pure []
+  here <- getCurrentDirectory
+  mroot <- above here
+  maybe (pure ()) setCurrentDirectory mroot
+  dirs <- maybe (pure []) (\root -> withConfig (\cfg -> pure [ root ++ "/" ++ d | d <- allSourceDirs cfg ])) mroot
   setupCpphs
   path <- packagePath
-  withArgs (path ++ [ "-i" ++ root ++ "/" ++ d | d <- dirs ] ++ as) LSP.main
+  withArgs (path ++ map ("-i" ++) dirs ++ as) LSP.main
+  where
+    above d = do
+      ok <- doesFileExist (d ++ "/" ++ configFile)
+      if ok then pure (Just d) else if null d then pure Nothing else above (parent d)
 
 -- | Install a new release where this one is: run install.sh (the same
 -- download and checks as a first install) with MISO_HOME set to our

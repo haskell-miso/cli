@@ -384,6 +384,10 @@ lspmsg() { printf 'Content-Length: %s\r\n\r\n%s' "${#1}" "$1"; }
   lspmsg '{"jsonrpc":"2.0","method":"exit"}'; } | miso lsp > lsp.log 2> lsp.err || fail "miso lsp failed" lsp.err
 grep -q '"hoverProvider"' lsp.log || fail "miso lsp did not answer initialize" lsp.log
 [ "$(head -c 15 lsp.log)" = "Content-Length:" ] || fail "miso lsp wrote something else on stdout first" lsp.log
+# started below the project (as an editor may), it finds miso.yml above:
+# the source dirs of the project are in what -v logs
+(cd app && lspmsg '{"jsonrpc":"2.0","method":"exit"}' | miso lsp -v > /dev/null 2> ../lsp.err) || true
+grep -q 'srcPaths=\[".*app"\]' lsp.err || fail "miso lsp did not find the project from a directory below it" lsp.err
 cp miso.yml miso.yml.before
 miso add split > add.log 2>&1 || fail "miso add split failed" add.log
 grep -q 'split' miso.yml || fail "miso add did not add split to miso.yml" miso.yml
