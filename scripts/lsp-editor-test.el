@@ -1,0 +1,62 @@
+;; Run in Emacs --batch, above a new project (the counter template) in
+;; hello/, by scripts/lsp-editor-test.sh: what eglot gets from miso lsp.  -*- lexical-binding: t -*-
+(require 'eglot)
+(require 'flymake)
+(require 'project)
+
+(defun test-check (ok msg &optional got)
+  (unless ok (error "lsp test: %s: %S" msg got))
+  (message "ok: %s" msg))
+
+(defun test-wait (pred)
+  (let ((end (+ (float-time) 60)))
+    (while (and (not (funcall pred)) (< (float-time) end))
+      (accept-process-output nil 0.1))
+    (funcall pred)))
+
+(defun test-problems ()
+  (mapcar (lambda (d) (cons (line-number-at-pos (flymake-diagnostic-beg d)) (flymake-diagnostic-text d)))
+          (flymake-diagnostics)))
+
+;; to the first place of a text, or after it
+(defun test-goto (text &optional after)
+  (goto-char (point-min))
+  (search-forward text)
+  (unless after (goto-char (match-beginning 0))))
+
+(find-file "hello/app/Main.hs")
+(test-check (eq major-mode 'haskell-mode) "haskell-mode for a Haskell file" major-mode)
+(let ((eglot-sync-connect t) (eglot-connect-timeout 60))
+  (apply #'eglot (eglot--guess-contact)))
+(test-check (eglot-managed-p) "miso lsp starts for a Haskell file")
+(let ((root (project-root (project-current))))
+  (test-check (string-suffix-p "/hello/" (expand-file-name root)) "the project is the directory of miso.yml" root))
+(flymake-start)
+
+(test-goto "component 0")
+(let* ((hover (jsonrpc-request (eglot-current-server) :textDocument/hover
+                               (list :textDocument (list :uri (concat "file://" (file-truename buffer-file-name)))
+                                     :position (list :line (1- (line-number-at-pos)) :character (current-column)))
+                               :timeout 120))
+       (text (or (plist-get (plist-get hover :contents) :value) "")))
+  (test-check (null (test-problems)) "no errors in a new project" (test-problems))
+  (test-check (and (string-search "component ::" text) (string-search "Miso" text))
+              "hover on component of miso has its type" hover))
+(test-goto "update_ view_")
+(call-interactively #'xref-find-definitions)
+(test-check (progn (beginning-of-line) (looking-at "update_")) "go to definition of update_" (line-number-at-pos))
+(test-goto "startA" t)
+(let ((names (all-completions "startA" (nth 2 (eglot-completion-at-point)))))
+  (test-check (member "startApp" (mapcar #'substring-no-properties names)) "completion of startA has startApp" names))
+
+(let ((end (point-max)) line)
+  (goto-char end)
+  (insert "\noops :: Int\noops = \"not an int\"\n")
+  (setq line (1- (line-number-at-pos)))
+  (save-buffer)
+  (test-wait #'test-problems)
+  (test-check (equal (mapcar #'car (test-problems)) (list line)) "a type error is shown at its line, on save" (test-problems))
+  (delete-region end (point-max))
+  (save-buffer)
+  (test-check (test-wait (lambda () (null (test-problems)))) "and is gone when it is fixed" (test-problems)))
+(kill-emacs 0)

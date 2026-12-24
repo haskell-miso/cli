@@ -94,7 +94,8 @@ miso build            # public/index.js (target: browser)
 
 [docs/manual.md](docs/manual.md) describes each command in full: its
 arguments, what it writes, and when it fails.  Commands that work on a
-project read `miso.yml` in the current directory (not in a parent).
+project read `miso.yml` in the current directory (not in a parent;
+`miso lsp` alone looks above).
 
 | command | |
 |---|---|
@@ -109,6 +110,7 @@ project read `miso.yml` in the current directory (not in a parent).
 | `miso lint [ARGS]` | run [hlint](https://github.com/ndmitchell/hlint) on the source dirs of `miso.yml`, with ARGS; it reads `.hlint.yaml` |
 | `miso docs [--out DIR] [--no-types]` | a documentation site for the library, in `docs/` (or DIR): a miso app, built with mhs |
 | `miso repl` | mhs, interactively: in a project with its sources, `mhs-options` and packages (installed first), elsewhere with the tool's packages. Input that is not a terminal is read as lines, so expressions can be piped to it |
+| `miso lsp [ARGS]` | a language server for an editor, on stdin and stdout: MicroHs's `mhs-lsp` (experimental), with the project's packages and source dirs. Errors on open and save, the type of a top level name on hover, completion. Set the editor's server command to `miso lsp` |
 | `miso clean` | in a project only: remove `dist/`, `public/`, `.miso/`, `.mhscache`, `dist-mcabal/` and `.miso-build.log` (not `.miso/` when it is `$MISO_HOME`) |
 | `miso install` | install the dependencies of `miso.yml`, in the project's `.miso/` |
 | `miso add PKG...` | add Hackage packages to the dependencies of `miso.yml` (keeping its comments), and install them; when the install fails, `miso.yml` is left as it was |

@@ -356,7 +356,7 @@ cd "$tmp"
 mkdir initq
 (cd initq && miso init --name other < /dev/null > init.log 2>&1) || fail "miso init without a terminal failed" initq/init.log
 grep -q '^name: other$' initq/miso.yml && grep -q '^license: BSD-3-Clause$' initq/miso.yml || fail "miso init did not take the defaults" initq/miso.yml
-# a native project: build (all, and by name), add, remove, watch, repl,
+# a native project: build (all, and by name), lsp, add, remove, watch, repl,
 # lint, clean
 cd "$tmp"
 miso new cmds > /dev/null
@@ -376,6 +376,56 @@ if miso docs --out > docs.log 2>&1; then fail "miso docs took --out without a DI
 grep -q 'expected miso docs \[--out DIR\] \[--no-types\]' docs.log || fail "no error for miso docs --out" docs.log
 if miso docs > docs.log 2>&1; then fail "miso docs documented a project with no library" docs.log; fi
 grep -q 'cmds has no library to document' docs.log || fail "no error for miso docs without a library" docs.log
+# lsp: the language server answers initialize, says what it does, and exits
+# on shutdown and exit (stdout is the protocol's: nothing else is on it)
+lspmsg() { printf 'Content-Length: %s\r\n\r\n%s' "${#1}" "$1"; }
+{ lspmsg '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
+  lspmsg '{"jsonrpc":"2.0","id":2,"method":"shutdown"}'
+  lspmsg '{"jsonrpc":"2.0","method":"exit"}'; } | miso lsp > lsp.log 2> lsp.err || fail "miso lsp failed" lsp.err
+grep -q '"hoverProvider"' lsp.log || fail "miso lsp did not answer initialize" lsp.log
+[ "$(head -c 15 lsp.log)" = "Content-Length:" ] || fail "miso lsp wrote something else on stdout first" lsp.log
+# started below the project (as an editor may), it finds miso.yml above:
+# the source dirs of the project are in what -v logs
+(cd app && lspmsg '{"jsonrpc":"2.0","method":"exit"}' | miso lsp -v > /dev/null 2> ../lsp.err) || true
+grep -q 'srcPaths=\[".*app"\]' lsp.err || fail "miso lsp did not find the project from a directory below it" lsp.err
+# it checks a module as miso build does: a module of another source dir, and
+# its cpp-options, also when MISO_PROJECT names another project
+cp miso.yml miso.yml.before
+cp app/Main.hs Main.hs.before
+sed -e 's/^source-dirs: .*/source-dirs: [app, lsp-src]/' miso.yml.before > miso.yml
+echo 'cpp-options: [-DLSP_TEST]' >> miso.yml
+mkdir lsp-src
+printf '{-# LANGUAGE CPP #-}\nmodule LspTest where\n#ifdef LSP_TEST\nlspTest :: String\nlspTest = "cmds"\n#endif\n' > lsp-src/LspTest.hs
+printf 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n' > app/Main.hs
+miso build > build.log 2>&1 || fail "miso build with cpp-options failed" build.log
+lspopen() { # the server's answer to opening app/Main.hs with the text $1 (as JSON)
+  { lspmsg '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://'"$PWD"'/app/Main.hs","text":"'"$1"'"}}}'
+    lspmsg '{"jsonrpc":"2.0","id":1,"method":"shutdown"}'
+    lspmsg '{"jsonrpc":"2.0","method":"exit"}'; } | MISO_PROJECT="$tmp/initq" miso lsp -v > lsp.log 2> lsp.err || fail "miso lsp failed on a module" lsp.err
+}
+lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n'
+grep -q '"diagnostics":\[\]' lsp.log || fail "miso lsp has errors for a module that miso build builds" lsp.log
+# and by a path with a symbolic link in it (a copy, where there are none),
+# which the modules next to the one that is open are then found by
+mv lsp-src/LspTest.hs app/
+ln -s "$PWD" ../cmds-link
+(cd ../cmds-link
+ lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n'
+ grep -q '"diagnostics":\[\]' lsp.log || fail "miso lsp has errors for a module opened through a symbolic link" lsp.log) || exit 1
+rm -rf ../cmds-link
+mv app/LspTest.hs lsp-src/
+grep -q 'pkgPaths=\[".*cmds/.miso/' lsp.err || fail "miso lsp took the packages of MISO_PROJECT, not of its project" lsp.err
+# a C source that is not there (made by something else, say) is for miso build
+cp miso.yml miso.yml.lsp
+echo 'c-sources: [gen/none.c]' >> miso.yml
+lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n'
+grep -q '"diagnostics":\[\]' lsp.log || fail "miso lsp does not check a module when a C source is missing" lsp.log
+mv miso.yml.lsp miso.yml
+lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspNope\n'
+grep -q 'undefined value: lspNope' lsp.log || fail "miso lsp did not report an error" lsp.log
+mv miso.yml.before miso.yml
+mv Main.hs.before app/Main.hs
+rm -r lsp-src
 cp miso.yml miso.yml.before
 miso add split > add.log 2>&1 || fail "miso add split failed" add.log
 grep -q 'split' miso.yml || fail "miso add did not add split to miso.yml" miso.yml

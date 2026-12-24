@@ -10,7 +10,7 @@ arguments, what it writes, and when it fails.  For the files a project has
 - Project: [new](#miso-new), [templates](#miso-templates), [init](#miso-init),
   [build](#miso-build), [run](#miso-run), [test](#miso-test),
   [dev](#miso-dev), [serve](#miso-serve), [watch](#miso-watch),
-  [lint](#miso-lint), [repl](#miso-repl), [docs](#miso-docs),
+  [lint](#miso-lint), [repl](#miso-repl), [lsp](#miso-lsp), [docs](#miso-docs),
   [clean](#miso-clean)
 - Dependencies: [install](#miso-install), [add](#miso-add),
   [remove](#miso-remove), [list](#miso-list), [lock](#miso-lock),
@@ -38,9 +38,10 @@ needs [emscripten](https://emscripten.org) (`emcc`).  Without it, change
 ## Conventions
 
 - Commands that work on a project (everything but `new`, `templates`,
-  `init`, `serve`, `repl`, `list`, `doctor`, `upgrade`, `uninstall`,
+  `init`, `serve`, `repl`, `lsp`, `list`, `doctor`, `upgrade`, `uninstall`,
   `version`, `help`, `mhs` and `mcabal`) read `miso.yml` in the current
-  directory (not in a parent directory), and fail without one.
+  directory (not in a parent directory; `lsp` alone looks above), and fail
+  without one.
 - Output: `==>` lines say what miso is doing or has done, `->` lines are
   steps of it; `warning:` and `error:` go to standard error.  Colors are
   used on a terminal; `NO_COLOR=1` turns them off.
@@ -291,6 +292,90 @@ printf 'import Calc\nanswer + 1\n' | miso repl
 ```
 
 `:quit` leaves; `:help` lists the other commands.
+
+### miso lsp
+
+```
+miso lsp [ARGS]
+```
+
+A language server for an editor: the Language Server Protocol on stdin and
+stdout, logs on stderr.  It is MicroHs's `mhs-lsp`, which its own README
+calls a sketch, so this command is experimental.  It gives:
+
+- errors when a file is opened or saved (the compiler stops at the first
+  error, so one at a time), or after every edit with `--on-change`;
+- on hover, the type of a top level name in scope, and where it is defined;
+- go to definition, of a name of the project;
+- completion of the top level names in scope.
+
+Names bound inside a definition (arguments, `let`, `where`) are not known to
+it.  An open module with `{-# LANGUAGE CPP #-}` is not preprocessed: its
+first `#if` is a syntax error, whatever `cpp-options` says.  A module it
+imports is, with the `cpp-options`, `include-dirs` and the `-D` and `-I` of
+`mhs-options` of the component whose source dirs it is in.  Other
+`mhs-options` are not used.
+
+The project is the nearest `miso.yml`, in the current directory or one above
+it (an editor may start the server at the root of a repository, or beside
+the file; the other commands look in the current directory only).  It finds
+packages as `miso build` does, the project's in `.miso/` and then the
+tool's, and modules in the source dirs of `miso.yml`.  It installs nothing:
+run `miso install` (or `miso build`) first, or an import of a dependency is
+an error.  With no `miso.yml` it has the packages that come with the tool.
+
+Restart the server after a change to `miso.yml`, or when a package it has
+loaded is replaced (`miso update`, `miso install`): it reads the source dirs
+when it starts, and keeps the modules and packages it has loaded.  A package
+that was missing is found at the next save.
+
+Started above the project (at the root of a repository that has the project
+in a directory of its own), it does not find it, and an import of miso is
+`Module not found`: have the editor start it in the project.  The
+configurations below do.
+
+`ARGS` go to `mhs-lsp`: `--on-change`, `-v` (log each check on stderr),
+`-iDIR` (another source dir), `--lib-source=DIR` (where the sources of a
+package are, for go to definition into it).  A relative `DIR` is from the
+directory of `miso.yml`.
+
+Set the server command of the editor to `miso lsp`.  Neovim (0.11.3 and
+later; `cmd` is a function as 0.11 starts a plain command in Neovim's own
+directory, not in the project):
+
+```lua
+vim.lsp.config('miso', {
+  cmd = function(dispatchers, config)
+    return vim.lsp.rpc.start({ 'miso', 'lsp' }, dispatchers, { cwd = config.root_dir })
+  end,
+  filetypes = { 'haskell' },
+  root_markers = { 'miso.yml' },
+})
+vim.lsp.enable('miso')
+```
+
+Emacs (29 and later: eglot, with `haskell-mode`; then `M-x eglot` in a
+file).  The first line makes the directory of `miso.yml` a project of its
+own, in a repository that has more:
+
+```elisp
+(setq project-vc-extra-root-markers '("miso.yml"))
+(with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs '(haskell-mode . ("miso" "lsp"))))
+```
+
+Helix (`languages.toml`):
+
+```toml
+[language-server.miso]
+command = "miso"
+args = ["lsp"]
+
+[[language]]
+name = "haskell"
+roots = ["miso.yml"]
+language-servers = ["miso"]
+```
 
 ### miso docs
 

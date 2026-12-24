@@ -27,6 +27,7 @@ import Miso.CLI.Config
 import Miso.CLI.Deps
 import Miso.CLI.Docs (docs)
 import Miso.CLI.Doctor (doctor)
+import Miso.CLI.Lsp (lsp, lspCpphs)
 import Miso.CLI.Serve (dev, serve, watch)
 import Miso.CLI.Templates (licenseText, templateHosts, templateNames, templates)
 import Miso.CLI.Util
@@ -73,6 +74,12 @@ explainError (ErrorCallWithLocation msg loc) = failWith (explain msg)
 main' :: IO ()
 main' = do
   args <- getArgs
+  -- miso lsp's compiler runs us as its cpphs
+  asCpphs <- lspCpphs
+  maybe (command args) ($ args) asCpphs
+
+command :: [String] -> IO ()
+command args =
   case args of
     "mhs" : as         -> runMhs as
     "mcabal" : as      -> runMcabal as
@@ -95,6 +102,7 @@ main' = do
     ["clean"]          -> clean
     "lint" : as        -> withConfig (lint as)
     ["repl"]           -> repl
+    "lsp" : as         -> lsp as
     ["install"]        -> withConfig installDeps
     "add" : ps@(_ : _) -> addDeps ps
     "remove" : ps@(_ : _) -> removeDeps ps
@@ -128,6 +136,7 @@ commands =
     , ("watch [NAME]", "type check on every change, and show the first error")
     , ("lint [ARGS]", "run hlint on the project's sources (.hlint.yaml configures it)")
     , ("repl", "mhs, interactively, with the project's sources")
+    , ("lsp [ARGS]", "a language server for an editor (mhs-lsp, experimental)")
     , ("docs [--out DIR] [--no-types]", "a documentation site for the library, in docs/")
     , ("clean", "remove what builds make (dist/, public/, .miso/, caches)")
     , ("templates", "list the templates of miso new")
