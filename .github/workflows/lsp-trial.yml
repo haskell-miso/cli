@@ -1,0 +1,29 @@
+name: lsp-trial
+on:
+  push:
+    branches: [miso-lsp-editors]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  editors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: miso-x86_64-linux, path: dist, run-id: 51497377390, github-token: "${{ github.token }}" }
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -qy emacs-nox elpa-haskell-mode tmux > apt.log || { tail apt.log; exit 1; }
+          curl -fsSL --retry 3 -o hx.tar.xz https://github.com/helix-editor/helix/releases/download/25.07.1/helix-25.07.1-x86_64-linux.tar.xz
+          sha256sum hx.tar.xz; mkdir "$RUNNER_TEMP/hx"; tar -xJf hx.tar.xz -C "$RUNNER_TEMP/hx" --strip-components 1
+      - name: the old Emacs line, in an init file
+        run: |
+          echo "(add-to-list 'eglot-server-programs '(haskell-mode . (\"miso\" \"lsp\")))" > old.el
+          if emacs --batch -l old.el; then echo OLD-LINE-LOADS; else echo OLD-LINE-FAILS; fi
+      - name: Emacs
+        if: always()
+        run: scripts/lsp-editor-test.sh dist/miso-x86_64-linux.tar.gz /usr/bin/emacs
+      - name: Helix
+        if: always()
+        run: scripts/lsp-editor-test.sh dist/miso-x86_64-linux.tar.gz "$RUNNER_TEMP/hx/hx"

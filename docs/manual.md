@@ -328,11 +328,8 @@ that was missing is found at the next save.
 
 Started above the project (at the root of a repository that has the project
 in a directory of its own), it does not find it, and an import of miso is
-`Module not found`: have the editor start it in the project.  The Neovim
-and Helix configurations below do (`root_markers` and `cwd`, and `roots`);
-for Emacs,
-`(setq project-vc-extra-root-markers '("miso.yml"))` makes the directory of
-`miso.yml` a project of its own.
+`Module not found`: have the editor start it in the project.  The
+configurations below do.
 
 `ARGS` go to `mhs-lsp`: `--on-change`, `-v` (log each check on stderr),
 `-iDIR` (another source dir), `--lib-source=DIR` (where the sources of a
@@ -354,10 +351,14 @@ vim.lsp.config('miso', {
 vim.lsp.enable('miso')
 ```
 
-Emacs (eglot):
+Emacs (29 and later: eglot, with `haskell-mode`; then `M-x eglot` in a
+file).  The first line makes the directory of `miso.yml` a project of its
+own, in a repository that has more:
 
 ```elisp
-(add-to-list 'eglot-server-programs '(haskell-mode . ("miso" "lsp")))
+(setq project-vc-extra-root-markers '("miso.yml"))
+(with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs '(haskell-mode . ("miso" "lsp"))))
 ```
 
 Helix (`languages.toml`):
