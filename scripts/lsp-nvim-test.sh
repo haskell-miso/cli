@@ -18,7 +18,7 @@ miso new hello
 (cd hello && miso install)
 for nvim; do
   "$nvim" --version | head -1
-  "$nvim" --headless -u "${INIT:-$tmp/init.lua}" hello/app/Main.hs -c "luafile $top/scripts/lsp-nvim-test.lua" || {
+  "$nvim" --headless -u "$tmp/init.lua" hello/app/Main.hs -c "luafile $top/scripts/lsp-nvim-test.lua" || {
     echo "lsp-nvim test: failed with $("$nvim" --version | head -1)" >&2
     cat "$tmp"/xdg/nvim/lsp.log 2>/dev/null | tail -30 >&2
     exit 1
