@@ -415,6 +415,12 @@ ln -s "$PWD" ../cmds-link
 rm -rf ../cmds-link
 mv app/LspTest.hs lsp-src/
 grep -q 'pkgPaths=\[".*cmds/.miso/' lsp.err || fail "miso lsp took the packages of MISO_PROJECT, not of its project" lsp.err
+# a C source that is not there (made by something else, say) is for miso build
+cp miso.yml miso.yml.lsp
+echo 'c-sources: [gen/none.c]' >> miso.yml
+lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n'
+grep -q '"diagnostics":\[\]' lsp.log || fail "miso lsp does not check a module when a C source is missing" lsp.log
+mv miso.yml.lsp miso.yml
 lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspNope\n'
 grep -q 'undefined value: lspNope' lsp.log || fail "miso lsp did not report an error" lsp.log
 mv miso.yml.before miso.yml

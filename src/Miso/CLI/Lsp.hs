@@ -3,13 +3,12 @@ module Miso.CLI.Lsp (lsp, lspCpphs) where
 
 import Control.Monad (forM)
 import Data.List (find, isPrefixOf)
-import System.Directory (canonicalizePath, doesFileExist, getCurrentDirectory, setCurrentDirectory)
+import System.Directory (canonicalizePath, doesDirectoryExist, doesFileExist, getCurrentDirectory, setCurrentDirectory)
 import System.Environment (lookupEnv, setEnv, withArgs)
 import System.Exit (exitWith)
 
 import qualified LSP.Main as LSP
 
-import Miso.CLI.Build (libraryArgs, programArgs)
 import Miso.CLI.Config
 import Miso.CLI.Util
 
@@ -75,25 +74,35 @@ lspCpphs = fmap preprocess <$> lookupEnv cpphsVar
 -- | The -D and -I miso build has for a module: those of the component whose
 -- source dirs it is in (the nearest; the library before a program).  The
 -- editor may name the module through a symbolic link (/tmp on macOS), and
--- the root is without any: compare real paths.
+-- the root is without any: compare real paths.  The files miso.yml lists
+-- are not looked for, as a build does (libraryArgs, programArgs): a C source
+-- that is not made yet is no reason not to check a module.
 cppFor :: Config -> FilePath -> FilePath -> IO [String]
 cppFor cfg root file = do
   dir <- real (parent file)
+  there <- doesDirectoryExist "include"
   owners <- fmap concat $ forM components $ \(dirs, args) -> do
     ds <- mapM (real . ((root ++ "/") ++)) dirs
-    pure [ (length d, args) | d <- ds, d `isPrefixOf` dir ]
-  case [ args | (n, args) <- owners, n == maximum (map fst owners) ] of
-    args : _ -> cppArgs <$> args
-    [] -> pure []
+    pure [ (length d, args there) | d <- ds, d `isPrefixOf` dir ]
+  pure $ case [ args | (n, args) <- owners, n == maximum (map fst owners) ] of
+    args : _ -> args
+    [] -> []
   where
     components =
-      [ (libSourceDirs l, fst <$> libraryArgs cfg l) | Just l <- [cfgLibrary cfg] ]
-      ++ [ (exeSourceDirs e, programArgs False cfg e Nothing) | e <- cfgExecutables cfg ++ cfgTests cfg ]
+      [ (libSourceDirs l, options [(True, libNative l)] (cfgMhsOptions cfg ++ libMhsOptions l)) | Just l <- [cfgLibrary cfg] ]
+      ++ [ (exeSourceDirs e, options (natives e) (programOptions cfg e)) | e <- cfgExecutables cfg ++ cfgTests cfg ]
+    -- include/ is the library's, or with no library, each program's
+    natives e = case cfgLibrary cfg of
+      Just l -> [(True, libNative l), (False, exeNative e)]
+      Nothing -> [(True, exeNative e)]
+    options ns mhsOptions there =
+      [ "-I" ++ d | (dflt, n) <- ns, d <- maybe [ "include" | dflt, there ] id (includeDirs n) ]
+      ++ concatMap (cppOptions . snd) ns ++ defines mhsOptions
     real p = parts <$> canonicalizePath p
     parts p = case break (`elem` "/\\") p of
       (a, _ : b) -> [ a | a `notElem` ["", "."] ] ++ parts b
       (a, []) -> [ a | a `notElem` ["", "."] ]
     -- not the -D and -I that are for the C compiler
-    cppArgs (o : _ : as) | o `elem` ["-optc", "-optl"] = cppArgs as
-    cppArgs (a : as) = [ a | take 2 a `elem` ["-D", "-I"] ] ++ cppArgs as
-    cppArgs [] = []
+    defines (o : _ : as) | o `elem` ["-optc", "-optl"] = defines as
+    defines (a : as) = [ a | take 2 a `elem` ["-D", "-I"] ] ++ defines as
+    defines [] = []
