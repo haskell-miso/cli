@@ -278,9 +278,12 @@ miso repl
 ```
 
 MicroHs interactively (`mhs --interactive`).  In a project, with its source
-dirs and `mhs-options`, after installing its dependencies: `import` a
-module of the project to use it.  Outside a project, with the packages that
-come with the tool.  When the input is not a terminal it reads plain lines,
+dirs, `mhs-options`, `cpp-options` and `include-dirs`, after installing its
+dependencies: `import` a module of the project to use it.  It has one set of
+options for every module: the library's, and those of the program, or with
+several programs, the `cpp-options` and `include-dirs` they all have (not
+those of a test).
+Outside a project, with the packages that come with the tool.  When the input is not a terminal it reads plain lines,
 so expressions can be piped to it:
 
 ```sh

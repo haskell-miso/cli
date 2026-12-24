@@ -418,6 +418,16 @@ kill $pid 2>/dev/null || true
 printf 'module Calc where\nanswer :: Int\nanswer = 42\n' > app/Calc.hs
 printf 'import Calc\nanswer + 1\n:quit\n' | miso repl > repl.log 2>&1 || fail "miso repl failed" repl.log
 tr -d '\r' < repl.log | grep -q '> 43$' || fail "miso repl did not evaluate answer + 1 of the project" repl.log
+# and with cpp-options and include/, for a module with CPP
+cp miso.yml miso.yml.before
+echo 'cpp-options: [-DREPL_TEST]' >> miso.yml
+mkdir include
+echo '#define ANSWER 42' > include/calc.h
+printf '{-# LANGUAGE CPP #-}\nmodule Calc where\n#include "calc.h"\n#ifdef REPL_TEST\nanswer :: Int\nanswer = ANSWER\n#endif\n' > app/Calc.hs
+printf 'import Calc\nanswer + 1\n:quit\n' | miso repl > repl.log 2>&1 || fail "miso repl failed on a module with CPP" repl.log
+tr -d '\r' < repl.log | grep -q '> 43$' || fail "miso repl did not use cpp-options and include/" repl.log
+mv miso.yml.before miso.yml
+rm -r include
 rm app/Calc.hs
 # lint: hlint where it is installed, and an error where it is not
 if command -v hlint > /dev/null; then

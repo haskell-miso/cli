@@ -323,12 +323,36 @@ repl :: IO ()
 repl = do
   isProject <- doesFileExist configFile
   args <- if isProject
-            then withConfig $ \cfg -> pure ([ "-i" ++ d | d <- allSourceDirs cfg ] ++ cfgMhsOptions cfg ++ maybe [] libMhsOptions (cfgLibrary cfg))
+            then withConfig $ \cfg -> do
+              cpp <- replCpp cfg
+              pure ([ "-i" ++ d | d <- allSourceDirs cfg ] ++ cpp ++ cfgMhsOptions cfg ++ maybe [] libMhsOptions (cfgLibrary cfg))
             else pure []
   when isProject $ withConfig installDeps
   -- mhs's line editor needs a terminal; from a pipe, plain lines (--stdin)
   tty <- isInputTerminal
   runMhs (args ++ ["--interactive"] ++ [ "--stdin" | not tty ])
+
+-- | The -I and -D miso build has for modules with CPP: include-dirs,
+-- cpp-options, and those of a program's mhs-options.  The repl loads the
+-- modules of every component with the same options, so with several programs
+-- it has the library's, and what all the programs have: one's -DX=1 would be
+-- wrong for the other, with -DX=2.
+replCpp :: Config -> IO [String]
+replCpp cfg = do
+  there <- doesDirectoryExist "include"
+  let -- include/ is the library's, or with no library, each program's
+      ofNative dflt n = [ "-I" ++ d | d <- maybe [ "include" | dflt, there ] id (includeDirs n) ] ++ cppOptions n
+      library = maybe [] (ofNative True . libNative) (cfgLibrary cfg)
+      noLibrary = maybe True (const False) (cfgLibrary cfg)
+      ofProgram e = ofNative noLibrary (exeNative e) ++ defines (exeMhsOptions e)
+  pure $ library ++ case map ofProgram (cfgExecutables cfg) of
+    p : ps -> [ o | o <- p, all (o `elem`) ps ]
+    [] -> []
+  where
+    -- not the -D and -I that are for the C compiler
+    defines (o : _ : as) | o `elem` ["-optc", "-optl"] = defines as
+    defines (a : as) = [ a | take 2 a `elem` ["-D", "-I"] ] ++ defines as
+    defines [] = []
 
 -- | Install a new release where this one is: run install.sh (the same
 -- download and checks as a first install) with MISO_HOME set to our
