@@ -49,7 +49,7 @@ import Miso.CLI.Color
 import Miso.CLI.Config
 
 version :: String
-version = "0.5.0"
+version = "0.5.1"
 
 -- | The path of the executable, with / (it goes in sh commands).
 self :: IO String
