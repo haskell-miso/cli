@@ -1,5 +1,5 @@
 -- Run in a headless Neovim that has app/Main.hs of a new project (the
--- counter template) open, by scripts/lsp-nvim-test.sh: what the editor gets
+-- counter template) open, by scripts/lsp-editor-test.sh: what the editor gets
 -- from miso lsp.
 local function main()
   local buf = vim.api.nvim_get_current_buf()
@@ -56,7 +56,7 @@ end
 
 local ok, err = pcall(main)
 if not ok then
-  io.stderr:write('\nlsp-nvim test: ' .. tostring(err) .. '\n')
+  io.stderr:write('\nlsp test: ' .. tostring(err) .. '\n')
   vim.cmd('cquit 1')
 end
 vim.cmd('qall!')
