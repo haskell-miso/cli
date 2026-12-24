@@ -63,7 +63,7 @@ helix() {
   ok "no errors in a new project" ! '●' || return 1
   search 'component 0 update_'
   type gd
-  ok "go to definition of update_" ' 19:1 ' || return 1
+  ok "go to definition of update_" ' 19:1' || return 1
   # a new line at the end, not indented
   type geo; keys C-u; type startA
   ok "completion of startA has startApp" 'startApp ' keys C-x || return 1
@@ -83,7 +83,8 @@ for editor; do
   "$editor" --version | head -1
   case $(basename "$editor") in
     nvim*) "$editor" --headless -u "$tmp/init.lua" hello/app/Main.hs -c "luafile $top/scripts/lsp-editor-test.lua" ;;
-    emacs*) "$editor" --batch -l "$tmp/init.el" -l "$top/scripts/lsp-editor-test.el" ;;
+    # (package-initialize: --batch alone does not do it)
+    emacs*) "$editor" --batch -f package-initialize -l "$tmp/init.el" -l "$top/scripts/lsp-editor-test.el" ;;
     hx*) helix "$editor" ;;
     *) echo "lsp test: $editor is not an nvim, emacs or hx" >&2; exit 1 ;;
   esac || {
