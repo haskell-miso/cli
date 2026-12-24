@@ -1,8 +1,9 @@
 -- | miso lsp: MicroHs's language server (mhs-lsp), for a miso project.
 module Miso.CLI.Lsp (lsp, lspCpphs) where
 
+import Control.Monad (forM)
 import Data.List (find, isPrefixOf)
-import System.Directory (doesFileExist, getCurrentDirectory, setCurrentDirectory)
+import System.Directory (canonicalizePath, doesFileExist, getCurrentDirectory, setCurrentDirectory)
 import System.Environment (lookupEnv, setEnv, withArgs)
 import System.Exit (exitWith)
 
@@ -72,18 +73,23 @@ lspCpphs = fmap preprocess <$> lookupEnv cpphsVar
       exitWith =<< runExitCode (unwords (map quote (cpphs : opts ++ as)))
 
 -- | The -D and -I miso build has for a module: those of the component whose
--- source dirs it is in (the nearest; the library before a program).
+-- source dirs it is in (the nearest; the library before a program).  The
+-- editor may name the module through a symbolic link (/tmp on macOS), and
+-- the root is without any: compare real paths.
 cppFor :: Config -> FilePath -> FilePath -> IO [String]
-cppFor cfg root file = case [ o | (n, o) <- owners, n == maximum (map fst owners) ] of
-  opts : _ -> cppArgs <$> opts
-  [] -> pure []
+cppFor cfg root file = do
+  dir <- real (parent file)
+  owners <- fmap concat $ forM components $ \(dirs, args) -> do
+    ds <- mapM (real . ((root ++ "/") ++)) dirs
+    pure [ (length d, args) | d <- ds, d `isPrefixOf` dir ]
+  case [ args | (n, args) <- owners, n == maximum (map fst owners) ] of
+    args : _ -> cppArgs <$> args
+    [] -> pure []
   where
-    owners =
-      [ (length d, args)
-      | (dirs, args) <- [ (libSourceDirs l, fst <$> libraryArgs cfg l) | Just l <- [cfgLibrary cfg] ]
-                     ++ [ (exeSourceDirs e, programArgs False cfg e Nothing) | e <- cfgExecutables cfg ++ cfgTests cfg ]
-      , d <- map (parts . ((root ++ "/") ++)) dirs
-      , d `isPrefixOf` parts file ]
+    components =
+      [ (libSourceDirs l, fst <$> libraryArgs cfg l) | Just l <- [cfgLibrary cfg] ]
+      ++ [ (exeSourceDirs e, programArgs False cfg e Nothing) | e <- cfgExecutables cfg ++ cfgTests cfg ]
+    real p = parts <$> canonicalizePath p
     parts p = case break (`elem` "/\\") p of
       (a, _ : b) -> [ a | a `notElem` ["", "."] ] ++ parts b
       (a, []) -> [ a | a `notElem` ["", "."] ]

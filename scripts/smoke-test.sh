@@ -405,6 +405,15 @@ lspopen() { # the server's answer to opening app/Main.hs with the text $1 (as JS
 }
 lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n'
 grep -q '"diagnostics":\[\]' lsp.log || fail "miso lsp has errors for a module that miso build builds" lsp.log
+# and by a path with a symbolic link in it (a copy, where there are none),
+# which the modules next to the one that is open are then found by
+mv lsp-src/LspTest.hs app/
+ln -s "$PWD" ../cmds-link
+(cd ../cmds-link
+ lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspTest\n'
+ grep -q '"diagnostics":\[\]' lsp.log || fail "miso lsp has errors for a module opened through a symbolic link" lsp.log) || exit 1
+rm -rf ../cmds-link
+mv app/LspTest.hs lsp-src/
 grep -q 'pkgPaths=\[".*cmds/.miso/' lsp.err || fail "miso lsp took the packages of MISO_PROJECT, not of its project" lsp.err
 lspopen 'module Main where\nimport LspTest\nmain :: IO ()\nmain = putStrLn lspNope\n'
 grep -q 'undefined value: lspNope' lsp.log || fail "miso lsp did not report an error" lsp.log

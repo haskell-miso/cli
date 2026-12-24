@@ -336,7 +336,8 @@ for Emacs,
 
 `ARGS` go to `mhs-lsp`: `--on-change`, `-v` (log each check on stderr),
 `-iDIR` (another source dir), `--lib-source=DIR` (where the sources of a
-package are, for go to definition into it).
+package are, for go to definition into it).  A relative `DIR` is from the
+directory of `miso.yml`.
 
 Set the server command of the editor to `miso lsp`.  Neovim (0.11.3 and
 later; `cmd` is a function as 0.11 starts a plain command in Neovim's own
