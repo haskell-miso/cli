@@ -28,7 +28,7 @@
 
         miso-cli = pkgs.stdenv.mkDerivation {
           pname = "miso";
-          version = "0.5.0";
+          version = "0.5.1";
           src = ./.;
           nativeBuildInputs = [ pkgs.microhs cc pkgs.gnumake ];
           buildPhase = ''
