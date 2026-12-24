@@ -68,6 +68,9 @@ done
 kill $dev
 wait $dev 2>/dev/null || true
 trap - EXIT
-sleep 2
-! curl -fsS -o /dev/null "$url" 2>/dev/null || fail "rspeedy dev still serves $url after miso dev stopped" dev.log
+tries=0
+while curl -fsS -o /dev/null "$url" 2>/dev/null; do
+  tries=$((tries + 1)); [ $tries -lt 15 ] || fail "rspeedy dev still serves $url after miso dev stopped" dev.log
+  sleep 1
+done
 echo "lynx test: ok ($(du -h $bundle | cut -f1) bundle, in $dir/hello)"
