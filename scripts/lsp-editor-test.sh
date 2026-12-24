@@ -34,7 +34,8 @@ mux() { tmux -L miso-lsp-test "$@"; }
 keys() { mux send-keys "$@"; sleep 0.3; }
 type() { mux send-keys -l "$1"; sleep 0.3; }
 screen() { mux capture-pane -p; }
-# wait until the screen has (or with !, does not have) a text, trying
+# wait until the screen has (or with !, does not have) a text (a
+# grep pattern), trying
 # COMMAND again every few seconds: ok MSG [!] TEXT [COMMAND...]
 ok() {
   msg=$1 want=0
@@ -43,7 +44,7 @@ ok() {
   text=$1
   shift
   i=0
-  while screen | grep -qF -- "$text"; [ $? -ne $want ]; do
+  while screen | grep -q -- "$text"; [ $? -ne $want ]; do
     i=$((i + 1))
     if [ $i -gt 120 ]; then echo "lsp test: $msg: not so, the screen is" >&2; screen >&2; return 1; fi
     if [ $# -gt 0 ] && [ $((i % 6)) -eq 1 ]; then "$@"; fi
@@ -66,7 +67,7 @@ helix() {
   ok "go to definition of update_" ' 19:1' || return 1
   # a new line at the end, not indented
   type geo; keys C-u; type startA
-  ok "completion of startA has startApp" 'startApp ' keys C-x || return 1
+  ok "completion of startA has startApp" 'startApp *function' keys C-x || return 1
   keys Escape; keys Escape; type u
   type geo; keys C-u; type 'oops = nope'
   keys Escape; keys Escape; type :w; keys Enter

@@ -27,3 +27,10 @@ jobs:
       - name: Helix
         if: always()
         run: scripts/lsp-editor-test.sh dist/miso-x86_64-linux.tar.gz "$RUNNER_TEMP/hx/hx"
+      - name: without the project settings of the manual, both must fail
+        if: always()
+        run: |
+          sed -i -e '/^roots = /d' -e '/^(setq project-vc-extra/d' docs/manual.md; git diff --stat
+          for e in /usr/bin/emacs "$RUNNER_TEMP/hx/hx"; do
+            if scripts/lsp-editor-test.sh dist/miso-x86_64-linux.tar.gz $e > neg.log 2>&1; then echo "NEG $e PASSES"; else echo "NEG $e FAILS"; grep -a "^ok\|lsp test\|Module not" neg.log | head -8; fi
+          done
