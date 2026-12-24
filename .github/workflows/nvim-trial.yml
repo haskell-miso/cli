@@ -1,0 +1,35 @@
+name: nvim-trial
+on:
+  push:
+    branches: [miso-lsp-nvim]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  nvim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: miso-x86_64-linux
+          path: dist
+          run-id: 51482317691
+          github-token: ${{ github.token }}
+      - name: Neovim
+        run: |
+          for v in 0.11.3 0.12.7; do
+            curl -fsSL --retry 3 -o nvim-$v.tar.gz https://github.com/neovim/neovim/releases/download/v$v/nvim-linux-x86_64.tar.gz
+            sha256sum nvim-$v.tar.gz
+            mkdir "$RUNNER_TEMP/nvim-$v" && tar -xzf nvim-$v.tar.gz -C "$RUNNER_TEMP/nvim-$v" --strip-components 1
+          done
+      - name: The manual's configuration
+        run: scripts/lsp-nvim-test.sh dist/miso-x86_64-linux.tar.gz "$RUNNER_TEMP/nvim-0.11.3/bin/nvim" "$RUNNER_TEMP/nvim-0.12.7/bin/nvim"
+      - name: The configuration before f0865ac, on each
+        if: always()
+        run: |
+          echo "vim.lsp.config('miso', { cmd = { 'miso', 'lsp' }, filetypes = { 'haskell' }, root_markers = { 'miso.yml' } }) vim.lsp.enable('miso')" > "$RUNNER_TEMP/old.lua"
+          for v in 0.11.3 0.12.7; do
+            if INIT="$RUNNER_TEMP/old.lua" scripts/lsp-nvim-test.sh dist/miso-x86_64-linux.tar.gz "$RUNNER_TEMP/nvim-$v/bin/nvim"; then echo "OLD CONFIG WORKS on $v"; else echo "OLD CONFIG FAILS on $v"; fi
+          done
