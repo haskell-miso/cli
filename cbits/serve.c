@@ -304,6 +304,44 @@ int miso_child_done(long pid) {
   return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
 }
 
+/*
+ * A server that runs for as long as miso dev does (Lynx's rspeedy dev).  It
+ * is in a process group of its own, which is stopped when miso exits, or is
+ * stopped itself (Ctrl-C, kill): a shell command is more than one process,
+ * and one that was left behind would keep its port.
+ */
+static pid_t server_pid;
+
+static void stop_server(void) {
+  if (server_pid > 0) kill(-server_pid, SIGTERM);
+  server_pid = 0;
+}
+
+static void stop_server_and_quit(int sig) {
+  stop_server();
+  signal(sig, SIG_DFL);
+  raise(sig);
+}
+
+/* Run a shell command as that server; its pid, or -1. */
+long miso_spawn_server(const char *cmd) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    setpgid(0, 0);
+    execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
+    _exit(127);
+  }
+  if (pid > 0) {
+    setpgid(pid, pid);
+    server_pid = pid;
+    atexit(stop_server);
+    signal(SIGINT, stop_server_and_quit);
+    signal(SIGTERM, stop_server_and_quit);
+    signal(SIGHUP, stop_server_and_quit);
+  }
+  return (long)pid;
+}
+
 /* Milliseconds, for timing builds. */
 long miso_now_ms(void) {
   struct timeval tv;

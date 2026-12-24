@@ -138,7 +138,9 @@ checkLibrary cfg lib = do
 -- Nothing, to type check it.  A dev build compiles the C without
 -- optimization (emcc takes about a third of the time of -Oz, for a bigger
 -- file, which does not matter on localhost), and is verbose: miso dev shows
--- what mhs is doing while it builds.
+-- what mhs is doing while it builds.  A Lynx program's is compiled with -O1:
+-- rspeedy takes longer to bundle a bigger file (as long as -O0 saved), and
+-- a phone loads the bundle over the network.
 programArgs :: Bool -> Config -> Executable -> Maybe FilePath -> IO [String]
 programArgs devBuild cfg exe out = do
   (cs, js, incs) <- nativeFiles cfg exe
@@ -167,7 +169,7 @@ programArgs devBuild cfg exe out = do
             -- the instructions for exceptions (and longjmp) that browsers
             -- keep; emcc still makes the old, deprecated try by default
             ++ (if browser then ["-optc", "-sWASM_LEGACY_EXCEPTIONS=0"] else [])
-            ++ (if devBuild && not isNat then ["-optc", "-O0"] else [])
+            ++ (if devBuild && not isNat then ["-optc", if isLynx exe then "-O1" else "-O0"] else [])
             ++ (if devBuild then ["-v"] else [])
             ++ maybe [] (\o -> ["-o" ++ o]) out)
       ++ [exeMain exe]
@@ -253,7 +255,15 @@ buildProgram devBuild cfg exe = do
 -- which Lynx's bundler, rspeedy, makes into dist/main.lynx.bundle (with
 -- package.json and lynx.config.mjs, from miso new --template lynx); the
 -- first build installs rspeedy (npm install).  The bundle, and its sha256,
--- are copied into the project's apps: ios/, android/, harmony/.
+-- are copied into the project's apps: ios/, android/, harmony/.  A dev build
+-- stops at the JavaScript: miso dev's rspeedy dev bundles it, and serves it.
+--
+-- rspeedy dev makes every module that names WebSocket import Lynx's own
+-- (its reloading client needs it), which fails on the main thread, where
+-- there is no lynx.getJSModule: the app showed nothing.  miso's JavaScript
+-- names WebSocket, so a dev build gives it a WebSocket of its own, the
+-- global one, as in a bundle of miso build.  The file is put in place whole
+-- (mv), for rspeedy dev not to bundle half of one.
 buildLynx :: Bool -> Config -> Executable -> IO FilePath
 buildLynx devBuild cfg exe = do
   hasConfig <- and <$> mapM doesFileExist ["package.json", "lynx.config.mjs"]
@@ -261,30 +271,35 @@ buildLynx devBuild cfg exe = do
     failWith (exeName exe ++ " has target: lynx, whose bundler needs package.json and lynx.config.mjs (miso new --template lynx makes them)")
   let js = ".miso/lynx/index.js"
       bundle = "dist/main.lynx.bundle"
-  args <- programArgs devBuild cfg exe (Just js)
+      built = if devBuild then ".miso/lynx/dev.js" else js
+  args <- programArgs devBuild cfg exe (Just built)
   createDirectoryIfMissing True ".miso/lynx"
   took <- runMhs ("Building " ++ cfgName cfg ++ " " ++ cfgVersion cfg ++ (if exeName exe == cfgName cfg then "" else " (" ++ exeName exe ++ ")")) args
   modules <- doesDirectoryExist "node_modules"
   unless modules $ do
     step "installing Lynx's bundler (npm install, once)"
     run "npm install --no-audit --no-fund"
-  step "bundling it with rspeedy"
-  run "npx --no-install rspeedy build"
-  h <- sha256File bundle
-  writeFile (bundle ++ ".sha256") (h ++ "  main.lynx.bundle\n")
-  -- where each app loads it from (and the sha256 the Android app checks)
-  let apps = [ ("android", "android/app/src/main/assets", True)
-             , ("ios", "ios/Resource", False)
-             , ("harmony", "harmony/entry/src/main/resources/rawfile", True) ]
-  copied <- fmap concat $ forM apps $ \(app, dir, sha) -> do
-    there <- doesDirectoryExist app
-    if not there then pure [] else do
-      createDirectoryIfMissing True dir
-      run ("cp " ++ unwords (map quote (bundle : [ bundle ++ ".sha256" | sha ])) ++ " " ++ quote dir ++ "/")
-      pure [app ++ "/"]
-  success ("Built " ++ bundle ++ maybe "" (\t -> " (mhs: " ++ t ++ ")") took
-           ++ (if null copied then "" else ", copied into " ++ intercalate ", " copied))
-  pure bundle
+  when devBuild $
+    run ("{ echo 'var WebSocket = globalThis.WebSocket;'; cat " ++ quote built ++ "; } > " ++ quote (js ++ ".tmp")
+         ++ " && mv -f " ++ quote (js ++ ".tmp") ++ " " ++ quote js)
+  if devBuild then success ("Built " ++ js ++ maybe "" (" in " ++) took) >> pure js else do
+    step "bundling it with rspeedy"
+    run "npx --no-install rspeedy build"
+    h <- sha256File bundle
+    writeFile (bundle ++ ".sha256") (h ++ "  main.lynx.bundle\n")
+    -- where each app loads it from (and the sha256 the Android app checks)
+    let apps = [ ("android", "android/app/src/main/assets", True)
+               , ("ios", "ios/Resource", False)
+               , ("harmony", "harmony/entry/src/main/resources/rawfile", True) ]
+    copied <- fmap concat $ forM apps $ \(app, dir, sha) -> do
+      there <- doesDirectoryExist app
+      if not there then pure [] else do
+        createDirectoryIfMissing True dir
+        run ("cp " ++ unwords (map quote (bundle : [ bundle ++ ".sha256" | sha ])) ++ " " ++ quote dir ++ "/")
+        pure [app ++ "/"]
+    success ("Built " ++ bundle ++ maybe "" (\t -> " (mhs: " ++ t ++ ")") took
+             ++ (if null copied then "" else ", copied into " ++ intercalate ", " copied))
+    pure bundle
 
 -- | Run mhs.  On a terminal its output goes to the build log, and the
 -- build is shown as it runs (Miso.CLI.Progress), then what mhs said

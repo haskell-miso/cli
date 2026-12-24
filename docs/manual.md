@@ -81,7 +81,9 @@ The `lynx` template is for iOS, Android and HarmonyOS: its `miso.yml` has
 `package.json` and `lynx.config.mjs` (for Lynx's bundler, rspeedy) instead
 of `static/`, and the apps that load the bundle `miso build` makes: `ios/`,
 `android/` and `harmony/`, miso's `sample-app-native` hosts at the miso of
-this release.  Its README says how to build and run them.
+this release.  Its README says how to build and run them, and
+[`miso dev`](#miso-dev) runs the app in Lynx Explorer, reloading it on a
+save.
 
 The `supabase` template is a todo list kept in [Supabase](https://supabase.com),
 with [supabase-miso](https://github.com/haskell-miso/supabase-miso) (a `git:`
@@ -182,6 +184,9 @@ Fails when a NAME is not a program of `miso.yml`, a `static-dir` other than
 `browser` program with a MicroHs that has the browser runtime, it writes the
 program as combinators (`app.comb`) and a runtime built once with emcc
 (kept in `$MISO_HOME/rts`; no emcc is needed when it is there already).
+For a `lynx` program it stops at `.miso/lynx/index.js`, which `miso dev`'s
+`rspeedy dev` bundles: it makes no `dist/main.lynx.bundle`, and copies
+nothing into the apps.
 
 ### miso run
 
@@ -235,9 +240,58 @@ shows its log and keeps the last build in the page.  It runs until Ctrl-C.
 With a MicroHs that has the browser runtime (target `browser_rts`), a save
 does not run emcc: see `miso build --dev` above, and the README.
 
+For a `lynx` program (the one named, or the first when `miso.yml` has no
+browser program): builds its JavaScript, `.miso/lynx/index.js`, then runs
+Lynx's dev server, `rspeedy dev`, which bundles that file and serves the
+bundle on the network, and shows the bundle's URL
+(`http://ADDRESS:3000/main.lynx.bundle`, with the machine's address on the
+network), on a terminal as a QR code too.  Open it in
+[Lynx Explorer](#lynx-explorer), on a phone on the same network or on an
+emulator or simulator.  A change of what is listed above builds the
+JavaScript again, and `rspeedy dev` bundles it and reloads the app in Lynx
+Explorer; the app starts again, from its first model.  A save takes mhs,
+emcc and the bundler: about 25 seconds for the template's counter.
+
+The port is rspeedy's: 3000, or the next free one, or `server.port` in
+`lynx.config.mjs` (`--port` is refused).  What `rspeedy dev` prints is in
+`.miso/lynx/rspeedy.log`, and it writes its bundle, a development one,
+over `dist/main.lynx.bundle`: `miso build` makes the one to ship again.
+Stopping `miso dev` (Ctrl-C, or a signal) stops `rspeedy dev`.
+
+#### Lynx Explorer
+
+[Lynx Explorer](https://lynxjs.org/guide/start/quick-start) is Lynx's app
+for trying bundles.  Its builds are the assets of a
+[Lynx release](https://github.com/lynx-family/lynx/releases) (4.3.0 here).
+
+| | Install | Open the bundle |
+|---|---|---|
+| Android (device or emulator) | `adb install LynxExplorer-noasan-release.apk` | scan the code, enter the URL, or `adb shell am start -a android.intent.action.VIEW -d "lynx://open?url=URL"` |
+| iOS simulator | unpack `LynxExplorer-arm64.app.tar.gz` (`-x86_64` on an Intel Mac) and drag the app onto the simulator | enter the URL |
+| HarmonyOS emulator (DevEco Studio) | `hdc install lynx_explorer-default-unsigned.hap` | scan the code, or enter the URL |
+
+Lynx has no build of it for an iPhone or a HarmonyOS device: there, build
+Lynx Explorer from Lynx's source (`explorer/darwin/ios` and
+`explorer/harmony` in its repository, each with a README), or use the
+project's own app.
+
+Then, once:
+
+- Turn on Lynx DevTool: Settings, DevTool Switches, Lynx DevTool, and
+  start Lynx Explorer again.  It is off at first, and without it the app
+  loads but is not reloaded on a save.
+- A phone must reach the port: on the same network, with the machine's
+  firewall letting port 3000 in.  An emulator or simulator on the machine
+  needs neither.
+
+Lynx Explorer has Lynx's own native modules only: an app that needs others
+runs in the project's `ios/`, `android/` and `harmony/` apps, with
+`miso build`.
+
 Fails for a native program, when no port is free (or N is taken), and when
 `emcc` is not installed (for a `browser` program, unless a runtime was
-built before in `$MISO_HOME/rts`).
+built before in `$MISO_HOME/rts`), or for a `lynx` program, `node` and
+`npm`.
 
 ### miso serve
 

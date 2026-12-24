@@ -1,7 +1,8 @@
 #!/bin/sh
 # Make the lynx template's project as a new user would (miso new --template
 # lynx, miso doctor, miso build) in DIR/hello, and check the bundle and its
-# copies in the apps.  CI then builds and runs the apps
+# copies in the apps, and that miso dev serves the bundle and bundles it
+# again on a change.  CI then builds and runs the apps
 # (scripts/lynx-android-test.sh, scripts/lynx-ios-test.sh).
 #
 #   scripts/lynx-test.sh miso-SYSTEM.tar.gz DIR      (emcc and node on the PATH)
@@ -40,7 +41,33 @@ done
 got=$( (sha256sum $bundle 2>/dev/null || shasum -a 256 $bundle) | cut -d' ' -f1)
 [ "$got" = "$want" ] || fail "$bundle.sha256 is not the bundle's sha256"
 cmp -s $bundle.sha256 android/app/src/main/assets/main.lynx.bundle.sha256 || fail "android/ has no copy of $bundle.sha256"
-# miso dev and miso run are not for a Lynx program: they say so
-! miso dev > dev.log 2>&1 || fail "miso dev did not stop for a Lynx program" dev.log
-grep -q 'Lynx program' dev.log || fail "miso dev did not say why it stopped" dev.log
+# miso dev serves the bundle with rspeedy dev, bundles it again when a source
+# changes, and stops rspeedy dev when it is stopped
+miso dev > dev.log 2>&1 &
+dev=$!
+trap 'kill $dev 2>/dev/null || true' EXIT
+until grep -q 'Serving the bundle' dev.log; do
+  kill -0 $dev 2>/dev/null || fail "miso dev stopped" dev.log
+  sleep 1
+done
+url=$(grep -o 'http://[^ ]*main\.lynx\.bundle' dev.log | head -1)
+rlog=.miso/lynx/rspeedy.log
+bundled() { curl -fsS -o dev.bundle "$url" && [ -s dev.bundle ]; }
+tries=0
+until bundled; do
+  tries=$((tries + 1)); [ $tries -lt 120 ] || fail "miso dev did not serve $url" $rlog
+  sleep 1
+done
+sed 's/"+"/"more"/' app/Main.hs > Main.hs.new && mv Main.hs.new app/Main.hs
+tries=0
+until sed -n '/building .miso\/lynx\/index.js/,$p' $rlog | grep -q '^ready'; do
+  kill -0 $dev 2>/dev/null || fail "miso dev stopped after a change" dev.log
+  tries=$((tries + 1)); [ $tries -lt 180 ] || fail "rspeedy dev did not bundle the change" $rlog
+  sleep 1
+done
+kill $dev
+wait $dev 2>/dev/null || true
+trap - EXIT
+sleep 2
+! curl -fsS -o /dev/null "$url" 2>/dev/null || fail "rspeedy dev still serves $url after miso dev stopped" dev.log
 echo "lynx test: ok ($(du -h $bundle | cut -f1) bundle, in $dir/hello)"
