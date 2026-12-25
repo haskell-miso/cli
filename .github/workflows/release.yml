@@ -30,6 +30,12 @@ jobs:
         run: nix build -L .#tarball
       - name: Smoke test
         run: scripts/smoke-test.sh result/miso-${{ matrix.system }}.tar.gz
+      # miso as nix profile install puts it: in the nix store, which it
+      # cannot write to (the build above built it already)
+      - name: Install with nix
+        run: nix profile install -L .
+      - name: Test the nix install
+        run: scripts/nix-install-test.sh
       - name: Check static linking
         if: runner.os == 'Linux'
         run: |
