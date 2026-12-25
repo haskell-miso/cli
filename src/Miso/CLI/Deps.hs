@@ -733,7 +733,8 @@ vendorDeps cfg0 = do
           isRepo <- doesDirectoryExist (src ++ "/.git")
           if isRepo
             then run ("git -C " ++ quote src ++ " archive --format=tar " ++ quote c ++ " | tar -xf - -C " ++ quote tmp)
-            else run ("cd " ++ quote src ++ " && tar -cf - --exclude=dist-mcabal . | tar -xf - -C " ++ quote tmp)
+            -- (tar -C, not cd: tmp is a path in the project)
+            else run ("tar -C " ++ quote src ++ " -cf - --exclude=dist-mcabal . | tar -xf - -C " ++ quote tmp)
           run ("mv " ++ quote tmp ++ " " ++ quote dir)
       run ("rm -rf " ++ quote tmp)
       step ("+ " ++ dir ++ " " ++ describe l)

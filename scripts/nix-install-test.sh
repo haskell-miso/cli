@@ -107,6 +107,8 @@ grep -q '^  base ' list.log || fail "miso list does not show the tool's packages
 miso update > update.log 2>&1 || fail "miso update failed" update.log
 miso vendor > vendor.log 2>&1 || fail "miso vendor failed" vendor.log
 [ -d vendor/split ] || fail "miso vendor did not copy split" vendor.log
+# (miso's source comes with the tool, not from a checkout)
+[ -f vendor/miso/miso.cabal ] || fail "miso vendor did not copy miso" vendor.log
 no_read_only vendor
 miso remove split > remove.log 2>&1 || fail "miso remove split failed" remove.log
 no_read_only "$MISO_HOME"
