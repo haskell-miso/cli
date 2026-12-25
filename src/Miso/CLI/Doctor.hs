@@ -48,8 +48,15 @@ doctor = do
   check cpphs "cpphs (for modules with CPP)" ("missing next to " ++ exe ++ "; reinstall: miso upgrade")
   mhome <- misoHome
   createDirectoryIfMissing True mhome
-  writable <- tryRun ("test -w " ++ quote mhome ++ " && test -w " ++ quote home)
+  writable <- tryRun ("test -w " ++ quote mhome)
   check writable ("writable: " ++ mhome) ("miso keeps downloads and built packages there; fix its permissions")
+  -- The installation is only written by miso upgrade (and miso uninstall).
+  -- With install.sh it is $MISO_HOME, checked above; nix keeps it in the
+  -- store, which is never writable, and upgrades it itself.
+  toolWritable <- tryRun ("test -w " ++ quote home)
+  if inNixStore home then ok ("installed with nix: " ++ home ++ " (upgrade with nix profile upgrade miso)")
+  else when (home /= mhome && not toolWritable) $
+    note (home ++ " is not writable: miso upgrade and miso uninstall need to write there")
   -- packages installed where every project shared them, before each had its own .miso/
   olds <- filterM (\d -> (\fs -> any (".pkg" `isSuffixOf'`) fs) <$> listDirectory (mhome ++ "/mcabal/" ++ d ++ "/packages"))
             =<< (do e <- doesDirectoryExist (mhome ++ "/mcabal")
