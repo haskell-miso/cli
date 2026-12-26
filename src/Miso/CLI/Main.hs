@@ -370,6 +370,8 @@ replCpp cfg = do
 upgrade :: Maybe String -> IO ()
 upgrade mv = do
   home <- toolHome
+  when (inNixStore home) $
+    failWith ("miso is installed with nix (" ++ home ++ "), which upgrades it: nix profile upgrade miso")
   url <- maybe installUrl id <$> lookupEnv "MISO_INSTALL_URL"
   info ("Upgrading miso " ++ version ++ " in " ++ home)
   -- Download the installer first: piped to sh, a failed download ran an
@@ -416,7 +418,7 @@ uninstall as = do
   home <- misoHome
   tool <- toolHome
   user <- getHomeDirectory
-  let inNix = "/nix/store/" `isPrefixOf` tool
+  let inNix = inNixStore tool
       dirs = home : [ tool | not inNix, tool /= home ]
   there <- filterM doesDirectoryExist dirs
   forM_ there $ \d ->
@@ -548,7 +550,11 @@ copyHosts hosts dir = forM_ hosts $ \(src, n) -> do
   there <- doesDirectoryExist dst
   if there
     then step (dst ++ "/ (kept: it is already here)")
-    else run ("cp -R " ++ quote src ++ " " ++ quote dst) >> step (dst ++ "/")
+    else do
+      run ("cp -R " ++ quote src ++ " " ++ quote dst)
+      -- an installation in the nix store is read-only, and cp keeps that
+      run ("chmod -R u+w " ++ quote dst)
+      step (dst ++ "/")
 
 -- | A name for a package: a letter, then letters, digits and -.
 packageName :: String -> Bool

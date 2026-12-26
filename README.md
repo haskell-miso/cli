@@ -381,7 +381,7 @@ version of the package there (from its `miso.yml`, or its `.cabal` file):
 ```yaml
 # miso.lock: written by miso lock and miso update.  Commit it; do not edit it.
 # Local (path:) dependencies are not locked.
-miso: 0.5.1
+miso: 0.5.2
 mhs: 0.18.3.0
 bundled: containers-0.8 mtl-2.3.1 transformers-0.6.1.2
 packages:

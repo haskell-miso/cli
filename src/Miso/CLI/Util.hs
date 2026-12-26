@@ -25,6 +25,7 @@ module Miso.CLI.Util
   , pkgDir
   , packagePath
   , toolHome
+  , inNixStore
   , toolDb
   , setupCpphs
   , setupEnv
@@ -49,7 +50,7 @@ import Miso.CLI.Color
 import Miso.CLI.Config
 
 version :: String
-version = "0.5.1"
+version = "0.5.2"
 
 -- | The path of the executable, with / (it goes in sh commands).
 self :: IO String
@@ -189,6 +190,11 @@ pkgDir = fmap projectDb <$> projectRoot
 toolHome, toolDb :: IO FilePath
 toolHome = parent . parent <$> self
 toolDb = (\h -> h ++ "/mhs-" ++ mhsVersion) <$> toolHome
+
+-- | Is the installation in the nix store?  Nothing can write there: nix
+-- installs, upgrades and removes it, not miso.
+inNixStore :: FilePath -> Bool
+inNixStore = ("/nix/store/" `isPrefixOf`)
 
 -- | Where mhs looks for packages: the project's database, then the tool's,
 -- and nothing else (not the package path of mhs.conf).  The first one that

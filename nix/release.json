@@ -1,21 +1,21 @@
 {
-  "version": "v0.5.1",
+  "version": "v0.5.2",
   "assets": {
     "x86_64-linux": {
-      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.1/miso-x86_64-linux.tar.gz",
-      "sha256": "76750642b1f0b710cb84efda5afb5caebc93d99d07682c09c7402c45f979f710"
+      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.2/miso-x86_64-linux.tar.gz",
+      "sha256": "0d08ba98046d6bfc4f1df374c9da204cdeb3f58dd467f4ace4a1f01005cb061a"
     },
     "aarch64-linux": {
-      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.1/miso-aarch64-linux.tar.gz",
-      "sha256": "fd729a564373ceea4b29ccfe55d1217161433466a7f04d8fd1ef4f66733ede62"
+      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.2/miso-aarch64-linux.tar.gz",
+      "sha256": "f1a3e309aec2f385dba50a469d6e3c58929c3e9ce93de6d849abf1c13277f3d4"
     },
     "aarch64-darwin": {
-      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.1/miso-aarch64-darwin.tar.gz",
-      "sha256": "9049756bf205d63a35c220f190ca37fd43e589ff99fa123cb277f93d6025b474"
+      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.2/miso-aarch64-darwin.tar.gz",
+      "sha256": "0c6655b65b88047faf9bc818ff48feb1ead55e619232024e494c44eceea73831"
     },
     "x86_64-darwin": {
-      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.1/miso-x86_64-darwin.tar.gz",
-      "sha256": "496d10862a8004839cbc09fbe7d94294d4b9a1f2659a6e52d4e5a810b3418c46"
+      "url": "https://github.com/haskell-miso/cli/releases/download/v0.5.2/miso-x86_64-darwin.tar.gz",
+      "sha256": "5e065e1ac75008a79f0a9fb115378c692d119ce7e6d28cc37d171cd2dbb91edb"
     }
   }
 }

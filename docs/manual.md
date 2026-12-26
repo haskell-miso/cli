@@ -609,7 +609,10 @@ and its JS runtime for its browser targets, `node` and `npm` for its `lynx`
 programs, `.miso/`, `path:`
 dependencies, and `git` for git dependencies.
 It says how to fix each problem, and fails when it found one (`2 problems
-found`); a missing optional tool is a note, not a problem.
+found`); a missing optional tool is a note, not a problem.  The installation
+itself need not be writable: only `miso upgrade` and `miso uninstall` write
+there.  For a miso installed with nix, in the nix store, it says so; for
+another one it cannot write to, it has a note.
 
 ### miso upgrade
 
@@ -623,6 +626,9 @@ to the installation and `MISO_VERSION` to VERSION.  The installer is
 downloaded from `MISO_INSTALL_URL`, by default
 `https://raw.githubusercontent.com/haskell-miso/cli/main/install.sh`.  The
 packages projects installed are installed again by their next build.
+
+A miso installed with nix is in the nix store, which nix upgrades: there
+`miso upgrade` says to run `nix profile upgrade miso`, and does nothing.
 
 Fails when the installer cannot be downloaded, or when it fails.
 
