@@ -139,7 +139,10 @@ the program as combinators (`app.comb` next to `index.js` in `public/`, about
 program's foreign imports and its C and JavaScript files (`c-sources`,
 `js-sources`, include files) with their options, and kept in `$MISO_HOME/rts`
 for later builds with the same ones; a new `foreign import`, or an edit to one
-of those files, builds another one, once.
+of those files, builds another one, once.  A `target: lynx` program is built
+the same way for `miso dev`: the combinators and the runtime are two files
+that Lynx's bundler puts in the bundle (`.miso/lynx/comb.js` and `rts.js`),
+and a save changes only the first.
 
 `miso dev` and `miso serve` use a small server in the binary
 (`cbits/serve.c`), on 127.0.0.1.  In dev mode HTML pages get a script that

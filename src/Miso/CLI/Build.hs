@@ -138,9 +138,7 @@ checkLibrary cfg lib = do
 -- Nothing, to type check it.  A dev build compiles the C without
 -- optimization (emcc takes about a third of the time of -Oz, for a bigger
 -- file, which does not matter on localhost), and is verbose: miso dev shows
--- what mhs is doing while it builds.  A Lynx program's is compiled with -O1:
--- rspeedy takes longer to bundle a bigger file (as long as -O0 saved), and
--- a phone loads the bundle over the network.
+-- what mhs is doing while it builds.
 programArgs :: Bool -> Config -> Executable -> Maybe FilePath -> IO [String]
 programArgs devBuild cfg exe out = do
   (cs, js, incs) <- nativeFiles cfg exe
@@ -169,7 +167,7 @@ programArgs devBuild cfg exe out = do
             -- the instructions for exceptions (and longjmp) that browsers
             -- keep; emcc still makes the old, deprecated try by default
             ++ (if browser then ["-optc", "-sWASM_LEGACY_EXCEPTIONS=0"] else [])
-            ++ (if devBuild && not isNat then ["-optc", if isLynx exe then "-O1" else "-O0"] else [])
+            ++ (if devBuild && not isNat then ["-optc", "-O0"] else [])
             ++ (if devBuild then ["-v"] else [])
             ++ maybe [] (\o -> ["-o" ++ o]) out)
       ++ [exeMain exe]
@@ -184,18 +182,19 @@ emsdk = "https://emscripten.org/docs/getting_started/downloads.html"
 -- | Stop before building programs whose target compiles with emcc, when
 -- emcc is not installed: mhs would get as far as running it, and fail with
 -- its whole command line.  The commands check first, before installing
--- the dependencies.  A dev build of a browser program needs emcc only for
--- a runtime it has not built before (devComb): with one built already it
--- goes ahead, and devComb stops if it needs another.
+-- the dependencies.  A dev build of a browser or Lynx program needs emcc
+-- only for a runtime it has not built before (devRuntime): with one built
+-- already it goes ahead, and devRuntime stops if it needs another.
 checkEmcc :: Bool -> [Executable] -> IO ()
 checkEmcc devBuild exes = do
   loader <- rtsLoader
   cached <- builtRuntimes
   forM_ exes $ \exe -> do
-    unless (devBuild && exeTarget exe == Just "browser" && loader /= Nothing && cached) (needEmcc exe)
+    let comb = (exeTarget exe == Just "browser" && loader /= Nothing) || isLynx exe
+    unless (devBuild && comb && cached) (needEmcc exe)
     when (isLynx exe) (needNode exe)
 
--- | Whether $MISO_HOME/rts has a runtime that devComb built for this mhs.
+-- | Whether $MISO_HOME/rts has a runtime that devRuntime built for this mhs.
 builtRuntimes :: IO Bool
 builtRuntimes = do
   dir <- (++ "/rts") <$> misoHome
@@ -256,14 +255,8 @@ buildProgram devBuild cfg exe = do
 -- package.json and lynx.config.mjs, from miso new --template lynx); the
 -- first build installs rspeedy (npm install).  The bundle, and its sha256,
 -- are copied into the project's apps: ios/, android/, harmony/.  A dev build
--- stops at the JavaScript: miso dev's rspeedy dev bundles it, and serves it.
---
--- rspeedy dev makes every module that names WebSocket import Lynx's own
--- (its reloading client needs it), which fails on the main thread, where
--- there is no lynx.getJSModule: the app showed nothing.  miso's JavaScript
--- names WebSocket, so a dev build gives it a WebSocket of its own, the
--- global one, as in a bundle of miso build.  The file is put in place whole
--- (mv), for rspeedy dev not to bundle half of one.
+-- stops at the JavaScript, which it makes without a C compiler (lynxComb):
+-- miso dev's rspeedy dev bundles it, and serves it.
 buildLynx :: Bool -> Config -> Executable -> IO FilePath
 buildLynx devBuild cfg exe = do
   hasConfig <- and <$> mapM doesFileExist ["package.json", "lynx.config.mjs"]
@@ -271,18 +264,15 @@ buildLynx devBuild cfg exe = do
     failWith (exeName exe ++ " has target: lynx, whose bundler needs package.json and lynx.config.mjs (miso new --template lynx makes them)")
   let js = ".miso/lynx/index.js"
       bundle = "dist/main.lynx.bundle"
-      built = if devBuild then ".miso/lynx/dev.js" else js
-  args <- programArgs devBuild cfg exe (Just built)
+      what = "Building " ++ cfgName cfg ++ " " ++ cfgVersion cfg ++ (if exeName exe == cfgName cfg then "" else " (" ++ exeName exe ++ ")")
   createDirectoryIfMissing True ".miso/lynx"
-  took <- runMhs ("Building " ++ cfgName cfg ++ " " ++ cfgVersion cfg ++ (if exeName exe == cfgName cfg then "" else " (" ++ exeName exe ++ ")")) args
+  took <- if devBuild then info what >> lynxComb cfg exe >> pure Nothing
+          else programArgs False cfg exe (Just js) >>= runMhs what
   modules <- doesDirectoryExist "node_modules"
   unless modules $ do
     step "installing Lynx's bundler (npm install, once)"
     run "npm install --no-audit --no-fund"
-  when devBuild $
-    run ("{ echo 'var WebSocket = globalThis.WebSocket;'; cat " ++ quote built ++ "; } > " ++ quote (js ++ ".tmp")
-         ++ " && mv -f " ++ quote (js ++ ".tmp") ++ " " ++ quote js)
-  if devBuild then success ("Built " ++ js ++ maybe "" (" in " ++) took) >> pure js else do
+  if devBuild then success ("Built " ++ js) >> pure js else do
     step "bundling it with rspeedy"
     run "npx --no-install rspeedy build"
     h <- sha256File bundle
@@ -333,24 +323,37 @@ rtsLoader = do
   pure (case found of { js : _ -> Just js; [] -> Nothing })
 
 -- | A dev build without a C compiler: mhs writes the program as combinators
--- (app.comb), which a runtime built once runs (index.js).  The runtime is
--- built, with emcc, for the program's foreign imports (it has their FFI
--- table) and its C and JavaScript files, and kept in $MISO_HOME/rts for the
--- next builds with the same ones.
+-- (app.comb), which a runtime built once runs (index.js).
 devComb :: Config -> Executable -> FilePath -> FilePath -> IO ()
 devComb cfg exe web loader = do
+  let comb = web ++ "/app.comb"
+  writeComb cfg exe comb
+  rts <- devRuntime cfg exe "browser_rts" comb loader []
+  run ("cp " ++ quote rts ++ " " ++ quote (web ++ "/index.js"))
+
+-- | Write the program as combinators, and after them its foreign imports
+-- (the #####FFI lines).
+writeComb :: Config -> Executable -> FilePath -> IO ()
+writeComb cfg exe comb = do
   -- the program's sources and options (its type checking arguments)
   checkArgs <- programArgs True cfg exe Nothing
   let srcArgs = filter (/= "-fno-code") (init checkArgs)
-      comb = web ++ "/app.comb"
-  -- the combinators, and after a ##### line the foreign imports
-  runSelf ("mhs " ++ unwords (map quote (srcArgs ++ ["-o" ++ web ++ "/app.combffi", exeMain exe])))
-  run ("mv -f " ++ quote (web ++ "/app.combffi") ++ " " ++ quote comb)
+  runSelf ("mhs " ++ unwords (map quote (srcArgs ++ ["-o" ++ comb ++ "ffi", exeMain exe])))
+  run ("mv -f " ++ quote (comb ++ "ffi") ++ " " ++ quote comb)
+
+-- | The runtime that runs the combinators of writeComb: the program's
+-- target is the one given, and the loader is the JavaScript that gets them
+-- to it.  It is built, with emcc, for the program's foreign imports (it has
+-- their FFI table) and its C and JavaScript files, and kept in
+-- $MISO_HOME/rts for the next builds with the same ones (and the same
+-- keyed files).
+devRuntime :: Config -> Executable -> String -> FilePath -> FilePath -> [FilePath] -> IO FilePath
+devRuntime cfg exe target comb loader keyed = do
   -- what the runtime is built from: the foreign imports, the arguments
   -- (C and JavaScript files, their options), and those files
   -- (the output is a placeholder until the key, which names it, is known)
   let out = "-o" ++ "RUNTIME"
-  rtsArgs <- (++ [loader]) <$> programArgs False cfg exe { exeTarget = Just "browser_rts" } (Just "RUNTIME")
+  rtsArgs <- (++ [loader]) <$> programArgs False cfg exe { exeTarget = Just target } (Just "RUNTIME")
   let buildArgs = filter (/= out) rtsArgs
   (cs, js, incs) <- nativeFiles cfg exe
   headers <- concat <$> mapM (\d -> listDirectory d >>= filterM doesFileExist . map ((d ++ "/") ++) . sort) incs
@@ -358,9 +361,11 @@ devComb cfg exe web loader = do
   let dir = home ++ "/rts"
       keyFile = dir ++ "/key.tmp"
   createDirectoryIfMissing True dir
-  -- (LC_ALL=C: the combinators are bytes, not text in the locale's encoding)
-  run ("{ LC_ALL=C sed -n '/^#####$/,$p' " ++ quote comb ++ "; printf '%s\\n' " ++ unwords (map quote buildArgs)
-       ++ concatMap (\f -> "; cat " ++ quote f) (cs ++ js ++ headers) ++ "; } | cksum > " ++ quote keyFile)
+  -- (LC_ALL=C: the combinators are bytes, not text in the locale's encoding;
+  -- the foreign imports are the lines from #####FFI to #####Names, which
+  -- starts the names of the program's definitions)
+  run ("{ LC_ALL=C sed -n '/^#####FFI$/,/^#####Names$/p' " ++ quote comb ++ "; printf '%s\\n' " ++ unwords (map quote buildArgs)
+       ++ concatMap (\f -> "; cat " ++ quote f) (cs ++ js ++ headers ++ keyed) ++ "; } | cksum > " ++ quote keyFile)
   key <- map (\c -> if c == ' ' then '-' else c) . takeWhile (/= '\n') <$> readFile' keyFile
   let rts = dir ++ "/rts-" ++ mhsVersion ++ "-" ++ key ++ ".js"
   have <- doesFileExist rts
@@ -369,4 +374,71 @@ devComb cfg exe web loader = do
     step "building the runtime with emcc (once, for these foreign imports and C and JavaScript files)"
     runSelf ("mhs " ++ unwords (map quote [ if a == out then "-o" ++ rts ++ ".tmp" else a | a <- rtsArgs ]))
     run ("mv -f " ++ quote (rts ++ ".tmp") ++ " " ++ quote rts)
-  run ("cp " ++ quote rts ++ " " ++ quote (web ++ "/index.js"))
+  pure rts
+
+-- | A dev build of a Lynx program without a C compiler, as devComb: the
+-- JavaScript that rspeedy dev bundles, .miso/lynx/index.js, imports the
+-- combinators (comb.js, the only file a build changes) and then the runtime
+-- (rts.js, replaced only by another runtime: rspeedy has a 2 MB file to
+-- read again then).
+--
+-- rspeedy dev makes every module that names WebSocket import Lynx's own
+-- (its reloading client needs it), which fails on the main thread, where
+-- there is no lynx.getJSModule: the app showed nothing.  miso's JavaScript
+-- names WebSocket, so rts.js has a WebSocket of its own, the global one, as
+-- in a bundle of miso build.  Each file is put in place whole (mv), for
+-- rspeedy dev not to bundle half of one.
+lynxComb :: Config -> Executable -> IO ()
+lynxComb cfg exe = do
+  let dir = ".miso/lynx"
+      comb = dir ++ "/app.comb"
+      loader = dir ++ "/loader.js"
+      from = dir ++ "/rts.from"
+      index = dir ++ "/index.js"
+      imports = "import './comb.js';\nimport './rts.js';\n"
+      place f = " > " ++ quote (f ++ ".tmp") ++ " && mv -f " ++ quote (f ++ ".tmp") ++ " " ++ quote f
+  writeComb cfg exe comb
+  writeFile loader lynxLoader
+  rts <- devRuntime cfg exe "lynx" comb loader [loader]
+  placed <- doesFileExist from
+  old <- if placed then readFile' from else pure ""
+  when (old /= rts) $ do
+    run ("{ echo 'var WebSocket = globalThis.WebSocket;'; cat " ++ quote rts ++ "; }" ++ place (dir ++ "/rts.js"))
+    writeFile from rts
+  -- (base64 on Linux breaks its lines)
+  run ("{ printf 'globalThis.misoComb = \"'; base64 < " ++ quote comb ++ " | tr -d '\\n'; printf '\";\\n'; }" ++ place (dir ++ "/comb.js"))
+  there <- doesFileExist index
+  now <- if there then readFile' index else pure ""
+  when (now /= imports) $ writeFile index imports
+
+-- | The loader of the Lynx dev runtime (an emcc --pre-js, as miso's own
+-- JavaScript is): miso's JavaScript starts Haskell with emscripten's
+-- callMain, once Lynx has called renderPage.  Here callMain runs the
+-- combinators in globalThis.misoComb (base64: comb.js) instead of the
+-- program compiled into the runtime, as MicroHs's rts-web.js does for a
+-- browser.
+lynxLoader :: String
+lynxLoader = unlines
+  [ "callMain = function () {"
+  , "  var s = globalThis.misoComb, n = s.length, t = new Uint8Array(128), i, j = 0;"
+  , "  var abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';"
+  , "  for (i = 0; i < 64; i++) t[abc.charCodeAt(i)] = i;"
+  , "  while (n > 0 && s.charCodeAt(n - 1) === 61) n--;"
+  , "  var len = (n * 3) >> 2, p = _mhs_js_alloc(len);"
+  , "  for (i = 0; i < n; i += 4) {"
+  , "    var a = t[s.charCodeAt(i)], b = t[s.charCodeAt(i + 1)], c = t[s.charCodeAt(i + 2)], d = t[s.charCodeAt(i + 3)];"
+  , "    HEAPU8[p + j++] = (a << 2) | (b >> 4);"
+  , "    if (j < len) HEAPU8[p + j++] = ((b & 15) << 4) | (c >> 2);"
+  , "    if (j < len) HEAPU8[p + j++] = ((c & 3) << 6) | d;"
+  , "  }"
+  , "  try {"
+  , "    _mhs_run_web(p, len);"
+  , "  } catch (e) {"
+  , "    // The program exiting is not an error (emscripten unwinds with it)."
+  , "    if (e !== 'unwind' && !(e && e.name === 'ExitStatus')) throw e;"
+  , "  } finally {"
+  , "    // The runtime has parsed the program by now, and keeps no pointer into it."
+  , "    if (!(Module.mhsjs && Module.mhsjs.dead)) _mhs_js_free_mem(p);"
+  , "  }"
+  , "};"
+  ]

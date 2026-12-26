@@ -97,8 +97,9 @@ dev mport mname cfg = do
           snapshot cfg exe >>= loop exe
 
 -- | miso dev for a Lynx program: mhs builds its JavaScript
--- (.miso/lynx/index.js), on a change of the sources too, and Lynx's dev
--- server, rspeedy dev, bundles that file whenever it changes, serves the
+-- (.miso/lynx/index.js: the program as combinators, and a runtime built
+-- once, so a build runs no C compiler), on a change of the sources too, and
+-- Lynx's dev server, rspeedy dev, bundles that file whenever it changes, serves the
 -- bundle to the network (for a phone's Lynx Explorer), and tells the apps
 -- that loaded it to load it again, which Lynx Explorer does when its Lynx
 -- DevTool is on.  The server starts after the first build that works, as it
@@ -132,13 +133,23 @@ devLynx mport cfg exe = do
 rspeedyLog :: FilePath
 rspeedyLog = ".miso/lynx/rspeedy.log"
 
+-- | rspeedy dev's configuration: the project's, without source maps.  They
+-- are of the runtime and the combinators, not of the Haskell, and rspeedy
+-- takes as long again to make them on every save.
+rspeedyConfig :: FilePath
+rspeedyConfig = ".miso/lynx/dev.config.mjs"
+
 -- | Start rspeedy dev, and show the URL of the bundle when it has said it:
 -- on a terminal as a QR code too, which Lynx Explorer scans (black on white,
 -- or without colors, as a dark terminal shows it).
 rspeedyDev :: IO CLong
 rspeedyDev = do
   writeFile rspeedyLog ""
-  pid <- withCAString ("npx --no-install rspeedy dev > " ++ quote rspeedyLog ++ " 2>&1 < /dev/null") c_spawnServer
+  writeFile rspeedyConfig $ unlines
+    [ "import config from '../../lynx.config.mjs';"
+    , "export default { ...config, output: { ...config.output, sourceMap: false } };"
+    ]
+  pid <- withCAString ("npx --no-install rspeedy dev --config " ++ quote rspeedyConfig ++ " > " ++ quote rspeedyLog ++ " 2>&1 < /dev/null") c_spawnServer
   let url :: Int -> IO String
       url n = do
         threadDelay 200000

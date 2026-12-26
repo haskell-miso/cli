@@ -42,7 +42,8 @@ got=$( (sha256sum $bundle 2>/dev/null || shasum -a 256 $bundle) | cut -d' ' -f1)
 [ "$got" = "$want" ] || fail "$bundle.sha256 is not the bundle's sha256"
 cmp -s $bundle.sha256 android/app/src/main/assets/main.lynx.bundle.sha256 || fail "android/ has no copy of $bundle.sha256"
 # miso dev serves the bundle with rspeedy dev, bundles it again when a source
-# changes, and stops rspeedy dev when it is stopped
+# changes (without emcc: the runtime of the first build runs the new
+# combinators), and stops rspeedy dev when it is stopped
 miso dev > dev.log 2>&1 &
 dev=$!
 trap 'kill $dev 2>/dev/null || true' EXIT
@@ -60,11 +61,12 @@ until bundled; do
 done
 sed 's/"+"/"more"/' app/Main.hs > Main.hs.new && mv Main.hs.new app/Main.hs
 tries=0
-until sed -n '/building .miso\/lynx\/index.js/,$p' $rlog | grep -q '^ready'; do
+until sed -n '/building .miso\/lynx\/comb.js/,$p' $rlog | grep -q '^ready'; do
   kill -0 $dev 2>/dev/null || fail "miso dev stopped after a change" dev.log
   tries=$((tries + 1)); [ $tries -lt 180 ] || fail "rspeedy dev did not bundle the change" $rlog
   sleep 1
 done
+[ "$(ls "$MISO_HOME"/rts/rts-*.js | wc -l)" -eq 1 ] || fail "miso dev built another runtime for a change of the view" dev.log
 kill $dev
 wait $dev 2>/dev/null || true
 trap - EXIT
