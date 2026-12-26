@@ -146,8 +146,9 @@ hero version =
     ]
   , H.p_ [ P.class_ "lede" ]
     [ "A compiler, a package manager, a dev server and a type checker for \
-      \miso apps. MicroHs and MicroCabal are built in and miso comes \
-      \prebuilt, so there is no GHC, Cabal or Nix to set up."
+      \miso apps. MicroHs and MicroCabal are inside the executable, and the \
+      \miso library ships next to it already compiled, so there is no GHC, \
+      \Cabal or Nix to set up."
     ]
   , H.div_ [ P.class_ "install-box" ]
     [ H.pre_ [ P.class_ "install-line" ]
@@ -192,9 +193,10 @@ inside =
   H.section_ [ P.class_ "inside" ]
   [ H.h2_ [] [ "Everything a miso app needs" ]
   , H.p_ [ P.class_ "intro" ]
-    [ "miso is one executable. It contains the MicroHs compiler and the \
-      \MicroCabal package installer, and comes with miso and its dependencies \
-      \already built. Add a C compiler, and emscripten for the browser."
+    [ "miso is one executable, with the MicroHs compiler and the MicroCabal \
+      \package installer inside. The miso library and its dependencies ship \
+      \next to it, already compiled. Add a C compiler, and emscripten for \
+      \the browser."
     ]
   , row "Build" [ "miso build" ]
       [ "mhs compiles each program of ", H.code_ [] [ "miso.yml" ]

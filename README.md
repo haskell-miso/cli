@@ -33,9 +33,10 @@
 
 **miso** is the command line tool for [miso](https://github.com/dmjio/miso) 🍜
 apps: one executable with the [MicroHs](https://github.com/augustss/MicroHs)
-compiler and [MicroCabal](https://github.com/augustss/MicroCabal) inside, and
-miso and its dependencies already built.  Add a C compiler, and emscripten
-for the browser; there is no GHC, Cabal or Nix to set up.
+compiler and [MicroCabal](https://github.com/augustss/MicroCabal) inside.  The
+miso library and its dependencies ship next to it, already compiled.  Add a
+C compiler, and emscripten for the browser; there is no GHC, Cabal or Nix to
+set up.
 
 - **Build**: `miso build` compiles each program of [`miso.yml`](#misoyml) to C,
   then to a native executable with cc, or for the browser with emcc.
