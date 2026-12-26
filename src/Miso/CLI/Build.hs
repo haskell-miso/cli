@@ -343,38 +343,78 @@ writeComb cfg exe comb = do
 
 -- | The runtime that runs the combinators of writeComb: the program's
 -- target is the one given, and the loader is the JavaScript that gets them
--- to it.  It is built, with emcc, for the program's foreign imports (it has
--- their FFI table) and its C and JavaScript files, and kept in
--- $MISO_HOME/rts for the next builds with the same ones (and the same
--- keyed files).
+-- to it.  It is built with emcc and kept in $MISO_HOME/rts for the next
+-- builds with the same key (which has the keyed files too).
+--
+-- mhs writes a runtime with a table of the foreign imports of the program
+-- it compiles, and only of those the program uses.  So the runtime is built
+-- from an empty program, with the imports of every package there is
+-- (--embed-ffis): a save that uses another function of miso has its import
+-- already.
+-- A program with foreign imports, or C or JavaScript files, of its own gets
+-- a runtime built from itself instead, for the imports it uses then (mhs
+-- would compile the C files of a package it both uses and embeds twice).
 devRuntime :: Config -> Executable -> String -> FilePath -> FilePath -> [FilePath] -> IO FilePath
 devRuntime cfg exe target comb loader keyed = do
-  -- what the runtime is built from: the foreign imports, the arguments
-  -- (C and JavaScript files, their options), and those files
-  -- (the output is a placeholder until the key, which names it, is known)
-  let out = "-o" ++ "RUNTIME"
-  rtsArgs <- (++ [loader]) <$> programArgs False cfg exe { exeTarget = Just target } (Just "RUNTIME")
-  let buildArgs = filter (/= out) rtsArgs
   (cs, js, incs) <- nativeFiles cfg exe
-  headers <- concat <$> mapM (\d -> listDirectory d >>= filterM doesFileExist . map ((d ++ "/") ++) . sort) incs
+  dirs <- filterM doesDirectoryExist (programDirs cfg exe)
+  imports <- if null dirs then pure False
+             else tryRun ("grep -rqsE '^[[:space:]]*foreign[[:space:]]+(import|export)' " ++ unwords (map quote dirs))
   home <- misoHome
   let dir = home ++ "/rts"
       keyFile = dir ++ "/key.tmp"
-  createDirectoryIfMissing True dir
-  -- (LC_ALL=C: the combinators are bytes, not text in the locale's encoding;
-  -- the foreign imports are the lines from #####FFI to #####Names, which
-  -- starts the names of the program's definitions)
-  run ("{ LC_ALL=C sed -n '/^#####FFI$/,/^#####Names$/p' " ++ quote comb ++ "; printf '%s\\n' " ++ unwords (map quote buildArgs)
-       ++ concatMap (\f -> "; cat " ++ quote f) (cs ++ js ++ headers ++ keyed) ++ "; } | cksum > " ++ quote keyFile)
+      -- (the output is a placeholder until the key, which names it, is known)
+      out = "-o" ++ "RUNTIME"
+      own = imports || not (null (cs ++ js))
+  createDirectoryIfMissing True (dir ++ "/empty")
+  (rtsArgs, inputs, what) <-
+    if own then do
+      -- the program's foreign imports, its arguments (C and JavaScript
+      -- files, their options), and those files
+      args <- (++ [loader]) <$> programArgs False cfg exe { exeTarget = Just target } (Just "RUNTIME")
+      headers <- concat <$> mapM (\d -> listDirectory d >>= filterM doesFileExist . map ((d ++ "/") ++) . sort) incs
+      -- (LC_ALL=C: the combinators are bytes, not text in the locale's
+      -- encoding; the foreign imports are the lines from #####FFI to
+      -- #####Names, which starts the names of the program's definitions)
+      pure (args, "LC_ALL=C sed -n '/^#####FFI$/,/^#####Names$/p' " ++ quote comb ++ concatMap (\f -> "; cat " ++ quote f) (cs ++ js ++ headers),
+            "for this program's foreign imports and C and JavaScript files")
+    else do
+      writeFile (dir ++ "/empty/Main.hs") "module Main(main) where\n\nmain :: IO ()\nmain = pure ()\n"
+      pkgs <- packageFiles
+      let exceptions = if target == "browser_rts" then ["-optc", "-sWASM_LEGACY_EXCEPTIONS=0"] else []
+          -- a package may import a C function that emscripten's headers do
+          -- not declare (base: waitpid); it is there to link with
+          args = ["-i" ++ dir ++ "/empty", "-t" ++ target] ++ concat [ ["--embed-ffis", f] | f <- pkgs ] ++ exceptions
+                 ++ ["-optc", "-Wno-error=implicit-function-declaration", out, "Main", loader]
+      pure (args, concatMap (\f -> "cat " ++ quote f ++ "; ") pkgs ++ "true", "for these packages")
+  run ("{ " ++ inputs ++ "; printf '%s\\n' " ++ unwords (map quote (filter (/= out) rtsArgs))
+       ++ concatMap (\f -> "; cat " ++ quote f) keyed ++ "; } | cksum > " ++ quote keyFile)
   key <- map (\c -> if c == ' ' then '-' else c) . takeWhile (/= '\n') <$> readFile' keyFile
   let rts = dir ++ "/rts-" ++ mhsVersion ++ "-" ++ key ++ ".js"
   have <- doesFileExist rts
   unless have $ do
     needEmcc exe
-    step "building the runtime with emcc (once, for these foreign imports and C and JavaScript files)"
+    step ("building the runtime with emcc (once, " ++ what ++ ")")
     runSelf ("mhs " ++ unwords (map quote [ if a == out then "-o" ++ rts ++ ".tmp" else a | a <- rtsArgs ]))
     run ("mv -f " ++ quote (rts ++ ".tmp") ++ " " ++ quote rts)
   pure rts
+
+-- | The package files mhs finds for this project (see packagePath): of a
+-- package in two databases, the first one, as mhs loads it.
+packageFiles :: IO [FilePath]
+packageFiles = do
+  dbs <- packagePath
+  found <- forM [ d ++ "/packages" | '-' : 'a' : d <- dbs, not (null d) ] $ \d -> do
+    there <- doesDirectoryExist d
+    fs <- if there then sort . filter (".pkg" `isSuffixOf`) <$> listDirectory d else pure []
+    pure [ (name f, d ++ "/" ++ f) | f <- fs ]
+  pure (firsts [] (concat found))
+  where
+    -- NAME-1.2.3.pkg: the name is what is before the version
+    name = reverse . drop 1 . dropWhile (`elem` "0123456789.") . drop 4 . reverse
+    firsts _ [] = []
+    firsts seen ((n, f) : rest) | n `elem` seen = firsts seen rest
+                                | otherwise = f : firsts (n : seen) rest
 
 -- | A dev build of a Lynx program without a C compiler, as devComb: the
 -- JavaScript that rspeedy dev bundles, .miso/lynx/index.js, imports the

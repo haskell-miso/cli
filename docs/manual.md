@@ -184,6 +184,8 @@ Fails when a NAME is not a program of `miso.yml`, a `static-dir` other than
 `browser` program with a MicroHs that has the browser runtime, it writes the
 program as combinators (`app.comb`) and a runtime built once with emcc
 (kept in `$MISO_HOME/rts`; no emcc is needed when it is there already).
+The runtime is built for the project's packages, not for the program: it
+has every foreign import of miso and the other packages.
 For a `lynx` program it does the same, and stops at `.miso/lynx/index.js`,
 which `miso dev`'s `rspeedy dev` bundles: that file imports the combinators
 (`comb.js`) and the runtime (`rts.js`).  It makes no
@@ -252,9 +254,11 @@ emulator or simulator.  A change of what is listed above builds the
 JavaScript again, and `rspeedy dev` bundles it and reloads the app in Lynx
 Explorer; the app starts again, from its first model.  A save does not run
 emcc, as for a browser program (see `miso build --dev` above): it takes mhs
-and the bundler, about 11 seconds for the template's counter.  A new
-`foreign import`, or an edit to a C or JavaScript file of the program, builds
-another runtime with emcc, once.  `rspeedy dev` is run with the project's
+and the bundler, about 8 seconds for the template's counter.  The runtime
+has the foreign imports of every package of the project, so it is built
+once for them, whatever the program uses.  A program with a `foreign
+import`, or C or JavaScript files, of its own has a runtime built for it,
+again when those change.  `rspeedy dev` is run with the project's
 `lynx.config.mjs` and source maps off (`.miso/lynx/dev.config.mjs`): they
 would be of the runtime, not of the Haskell, and take as long again to make.
 

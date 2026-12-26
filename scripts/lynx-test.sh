@@ -43,7 +43,8 @@ got=$( (sha256sum $bundle 2>/dev/null || shasum -a 256 $bundle) | cut -d' ' -f1)
 cmp -s $bundle.sha256 android/app/src/main/assets/main.lynx.bundle.sha256 || fail "android/ has no copy of $bundle.sha256"
 # miso dev serves the bundle with rspeedy dev, bundles it again when a source
 # changes (without emcc: the runtime of the first build runs the new
-# combinators), and stops rspeedy dev when it is stopped
+# combinators, of a program that uses other foreign imports too), and stops
+# rspeedy dev when it is stopped
 miso dev > dev.log 2>&1 &
 dev=$!
 trap 'kill $dev 2>/dev/null || true' EXIT
@@ -59,14 +60,17 @@ until bundled; do
   tries=$((tries + 1)); [ $tries -lt 120 ] || fail "miso dev did not serve $url" $rlog
   sleep 1
 done
-sed 's/"+"/"more"/' app/Main.hs > Main.hs.new && mv Main.hs.new app/Main.hs
+imports() { LC_ALL=C sed -n '/^#####FFI$/,/^#####Names$/p' .miso/lynx/app.comb | cksum; }
+before=$(imports)
+sed 's/"+"/"more"/; s/ms (show n)/ms (show (sqrt (fromIntegral n) :: Double))/' app/Main.hs > Main.hs.new && mv Main.hs.new app/Main.hs
 tries=0
 until sed -n '/building .miso\/lynx\/comb.js/,$p' $rlog | grep -q '^ready'; do
   kill -0 $dev 2>/dev/null || fail "miso dev stopped after a change" dev.log
   tries=$((tries + 1)); [ $tries -lt 180 ] || fail "rspeedy dev did not bundle the change" $rlog
   sleep 1
 done
-[ "$(ls "$MISO_HOME"/rts/rts-*.js | wc -l)" -eq 1 ] || fail "miso dev built another runtime for a change of the view" dev.log
+[ "$(imports)" != "$before" ] || fail "the change did not use another foreign import" dev.log
+[ "$(ls "$MISO_HOME"/rts/rts-*.js | wc -l)" -eq 1 ] || fail "miso dev built another runtime for a program that uses another foreign import of a package" dev.log
 kill $dev
 wait $dev 2>/dev/null || true
 trap - EXIT

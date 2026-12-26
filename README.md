@@ -135,11 +135,13 @@ Output is colored on a terminal; set `NO_COLOR=1` to turn that off.
 With a MicroHs that has the browser runtime (target `browser_rts`), `miso
 dev` does not run emcc on a save of a `target: browser` program: mhs writes
 the program as combinators (`app.comb` next to `index.js` in `public/`, about
-3s), and a runtime built once with emcc runs it.  The runtime is built for the
-program's foreign imports and its C and JavaScript files (`c-sources`,
-`js-sources`, include files) with their options, and kept in `$MISO_HOME/rts`
-for later builds with the same ones; a new `foreign import`, or an edit to one
-of those files, builds another one, once.  A `target: lynx` program is built
+3s), and a runtime built once with emcc runs it.  The runtime has the foreign
+imports of every package of the project (miso, base, the dependencies), and is
+kept in `$MISO_HOME/rts` for later builds with the same packages.  A program
+with a `foreign import` or C or JavaScript files (`c-sources`, `js-sources`,
+include files) of its own has a runtime built for those instead; a new
+`foreign import` it uses, or an edit to one of those files, builds another
+one, once.  A `target: lynx` program is built
 the same way for `miso dev`: the combinators and the runtime are two files
 that Lynx's bundler puts in the bundle (`.miso/lynx/comb.js` and `rts.js`),
 and a save changes only the first.
