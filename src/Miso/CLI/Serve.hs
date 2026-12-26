@@ -1,5 +1,5 @@
--- | miso serve, miso dev (serve, rebuild on changes, and reload the page),
--- and miso watch (type check on changes).
+-- | miso serve, miso dev (serve, rebuild on changes, and reload the page,
+-- or a Lynx program's app), and miso watch (type check on changes).
 module Miso.CLI.Serve (serve, dev, watch) where
 
 import Control.Concurrent (threadDelay)
@@ -15,6 +15,7 @@ import Miso.CLI.Color
 import Miso.CLI.Config
 import Miso.CLI.Deps (installDeps)
 import Miso.CLI.Progress
+import Miso.CLI.QR (qrCode)
 import Miso.CLI.Util
 
 -- cbits/serve.c
@@ -24,6 +25,8 @@ foreign import ccall "serve.h miso_serve_reload" c_reload :: IO ()
 foreign import ccall "serve.h miso_mtime" c_mtime :: CString -> IO CLong
 foreign import ccall "serve.h miso_now_ms" c_nowMs :: IO CLong
 foreign import ccall "serve.h miso_quit_on_ctrl_c" c_quitOnCtrlC :: IO ()
+foreign import ccall "serve.h miso_spawn_server" c_spawnServer :: CString -> IO CLong
+foreign import ccall "serve.h miso_child_done" c_childDone :: CLong -> IO CInt
 
 -- | Serve dir on the port, or, when none was asked for, on the first free
 -- one from 8000; the URL shown is of the page at path in it.
@@ -55,32 +58,32 @@ serve port = do
   loop
 
 -- | Build a browser program (the one named, or the first), serve public/,
--- and on a change of the sources rebuild and reload the page.
+-- and on a change of the sources rebuild and reload the page.  A Lynx
+-- program is served by Lynx's own dev server instead (devLynx).
 dev :: Maybe Int -> Maybe String -> Config -> IO ()
 dev mport mname cfg = do
   exe <- case mname of
     Just n -> either failWith pure (findProgram cfg n)
-    -- (a browser program; or a Lynx one, which it says is not for miso dev)
+    -- (a browser program, or else a Lynx one)
     Nothing -> case filter (\e -> not (isNative e || isLynx e)) (cfgExecutables cfg) ++ filter isLynx (cfgExecutables cfg) of
       e : _ -> pure e
       [] | null (cfgExecutables cfg) -> failWith (noProgram cfg "nothing to serve")
-         | otherwise -> failWith "miso dev is for browser targets (target: browser in miso.yml)"
+         | otherwise -> failWith "miso dev is for browser and Lynx targets (target: browser or lynx in miso.yml)"
   when (isNative exe) $
-    failWith (exeName exe ++ " is a native program; miso dev is for browser targets (target: browser in miso.yml)")
-  when (isLynx exe) $
-    failWith (exeName exe ++ " is a Lynx program; miso build makes its bundle (miso dev is for browser targets)")
+    failWith (exeName exe ++ " is a native program; miso dev is for browser and Lynx targets (target: browser or lynx in miso.yml)")
   -- before serving: without emcc no build of it can work (unless a dev
   -- build's runtime was built already)
   checkEmcc True [exe]
-  -- Serve first (the URL shows at once, and the port is checked before a
-  -- long build), then build: the page reloads when the build is done.
-  let web = webDir cfg exe
-  createDirectoryIfMissing True web
-  start "public" (drop (length "public/") (web ++ "/")) mport True
-  devBuild cfg exe
-  info ("Watching " ++ unwords (watched cfg exe) ++ " for changes")
-  snap <- snapshot cfg exe
-  loop exe snap
+  if isLynx exe then devLynx mport cfg exe else do
+    -- Serve first (the URL shows at once, and the port is checked before a
+    -- long build), then build: the page reloads when the build is done.
+    let web = webDir cfg exe
+    createDirectoryIfMissing True web
+    start "public" (drop (length "public/") (web ++ "/")) mport True
+    _ <- devBuild (c_poll 100) "page" cfg exe
+    info ("Watching " ++ unwords (watched cfg exe) ++ " for changes")
+    snap <- snapshot cfg exe
+    loop exe snap
   where
     loop exe old = do
       c_poll 300
@@ -89,25 +92,92 @@ dev mport mname cfg = do
         then loop exe old
         else do
           info ("Changed: " ++ unwords (take 3 (changed old new)))
-          devBuild cfg exe
+          _ <- devBuild (c_poll 100) "page" cfg exe
           -- what the build changed (public/ is not watched) does not count
           snapshot cfg exe >>= loop exe
 
--- | Build in the background, serving all the while, showing the build as
--- it runs (Miso.CLI.Progress).  The log is shown when the build fails.
--- Reload the pages when it works.
-devBuild :: Config -> Executable -> IO ()
-devBuild cfg exe = do
+-- | miso dev for a Lynx program: mhs builds its JavaScript
+-- (.miso/lynx/index.js), on a change of the sources too, and Lynx's dev
+-- server, rspeedy dev, bundles that file whenever it changes, serves the
+-- bundle to the network (for a phone's Lynx Explorer), and tells the apps
+-- that loaded it to load it again, which Lynx Explorer does when its Lynx
+-- DevTool is on.  The server starts after the first build that works, as it
+-- needs the file.
+devLynx :: Maybe Int -> Config -> Executable -> IO ()
+devLynx mport cfg exe = do
+  when (mport /= Nothing) $
+    failWith (exeName exe ++ " is a Lynx program, served by rspeedy dev: its port is server.port in lynx.config.mjs, not --port")
+  c_quitOnCtrlC
+  info ("Watching " ++ unwords (watched cfg exe) ++ " for changes")
+  build Nothing
+  where
+    build server = do
+      ok <- devBuild (threadDelay 100000) "app" cfg exe
+      server' <- case server of
+        Nothing | ok -> Just <$> rspeedyDev
+        _ -> pure server
+      snapshot cfg exe >>= wait server'
+    wait server old = do
+      threadDelay 300000
+      stopped <- maybe (pure False) (fmap (>= 0) . c_childDone) server
+      when stopped $ showLog rspeedyLog >> failWith "rspeedy dev stopped"
+      new <- snapshot cfg exe
+      if new == old
+        then wait server old
+        else do
+          info ("Changed: " ++ unwords (take 3 (changed old new)))
+          build server
+
+-- | What rspeedy dev prints.
+rspeedyLog :: FilePath
+rspeedyLog = ".miso/lynx/rspeedy.log"
+
+-- | Start rspeedy dev, and show the URL of the bundle when it has said it:
+-- on a terminal as a QR code too, which Lynx Explorer scans (black on white,
+-- or without colors, as a dark terminal shows it).
+rspeedyDev :: IO CLong
+rspeedyDev = do
+  writeFile rspeedyLog ""
+  pid <- withCAString ("npx --no-install rspeedy dev > " ++ quote rspeedyLog ++ " 2>&1 < /dev/null") c_spawnServer
+  let url :: Int -> IO String
+      url n = do
+        threadDelay 200000
+        out <- readFile' rspeedyLog
+        case [ w | w <- words out, "http" `isPrefixOf` w, ".lynx.bundle" `isSuffixOf'` w ] of
+          u : _ -> pure u
+          [] -> do
+            r <- c_childDone pid
+            when (r >= 0 || n > 300) $ putStr out >> failWith "rspeedy dev did not start"
+            url (n + 1)
+  u <- url 0
+  shown <- colored 1 [Bold, Cyan] u
+  tty <- isTerminal
+  colors <- useColor 1
+  case qrCode (not colors) u of
+    Just code | tty -> mapM (colored 1 [Black, OnWhite]) code >>= putStr . unlines
+    _ -> pure ()
+  success ("Serving the bundle at " ++ shown ++ ": scan the code with Lynx Explorer, or enter the URL in it (Ctrl-C to stop)")
+  step "Lynx Explorer reloads the app on a save with Lynx DevTool on (Settings, DevTool Switches; off at first)"
+  pure pid
+
+-- | Build in the background (tick waits about 100 ms: the browser's server
+-- serves meanwhile), showing the build as it runs (Miso.CLI.Progress).  The
+-- log is shown when the build fails.  Reload the pages when it works (a
+-- Lynx app is reloaded by rspeedy dev, when it has bundled the build).  Did
+-- it work?
+devBuild :: IO () -> String -> Config -> Executable -> IO Bool
+devBuild tick what cfg exe = do
   me <- self
-  (r, took) <- logged (c_poll 100) ("Building " ++ exeName exe) buildLog
+  (r, took) <- logged tick ("Building " ++ exeName exe) buildLog
                  (quote me ++ " build --dev " ++ quote (exeName exe))
   if r == 0
     then do
       c_reload
-      success ("Built " ++ exeName exe ++ " in " ++ took ++ ", reloading the page")
+      success ("Built " ++ exeName exe ++ " in " ++ took ++ ", reloading the " ++ what)
     else do
       showLog buildLog
-      warn ("the build failed (" ++ took ++ "); fix it and save, and miso dev builds again (the page keeps the last build)")
+      warn ("the build failed (" ++ took ++ "); fix it and save, and miso dev builds again (the " ++ what ++ " keeps the last build)")
+  pure (r == 0)
 
 -- | What dev watches: the program's sources (and the library's), its
 -- static dir, its C, JavaScript and include dirs, miso.yml, and local
