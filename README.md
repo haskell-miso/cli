@@ -40,7 +40,10 @@ for the browser; there is no GHC, Cabal or Nix to set up.
 - **Build**: `miso build` compiles each program of [`miso.yml`](#misoyml) to C,
   then to a native executable with cc, or for the browser with emcc.
 - **Live reload**: `miso dev` serves `public/`, builds again on a change, and
-  reloads the page.  A save does not run emcc.
+  reloads the page.  A save does not run emcc.  For a `lynx` program it
+  serves the bundle to [Lynx Explorer](https://lynxjs.org/guide/start/quick-start)
+  on a phone or an emulator (it shows a QR code to scan), and reloads the app
+  there.
 - **Type checking on save**: `miso watch` runs `mhs -fno-code` on every
   change, as ghcid does, and shows the first error in under a second.
 - **Packages**: from Hackage at the versions of a Stackage snapshot, from git,
@@ -104,7 +107,7 @@ project read `miso.yml` in the current directory (not in a parent;
 | `miso build [NAME...]` | install missing dependencies, type check the library, and build every program of `miso.yml` (or only the programs named, without the library). It checks for emcc first when a program needs it. On a terminal it shows the last lines of the build as it runs, as `miso dev` does, then what mhs said (warnings, or the error; the whole log is `.miso-build.log`) |
 | `miso run [NAME] [ARGS]` | build and run a program (`target: native`; the first one, or NAME) |
 | `miso test [NAME...] [-- ARGS]` | build the tests of `miso.yml` (or those named) and run each, with ARGS; it fails when a test does |
-| `miso dev [NAME] [--port N]` | build a browser program (the first one, or NAME), serve `public/`, and on a change of the sources rebuild and reload the page |
+| `miso dev [NAME] [--port N]` | build a browser program (the first one, or NAME), serve `public/`, and on a change of the sources rebuild and reload the page; for a `lynx` program, serve its bundle with Lynx's `rspeedy dev`, for Lynx Explorer, and reload the app there |
 | `miso serve [--port N]` | serve `public/` (on the first free port from 8000, or N) |
 | `miso watch [NAME]` | type check the library, the programs and the tests (or NAME) on every change, and show the first error, as ghcid does |
 | `miso lint [ARGS]` | run [hlint](https://github.com/ndmitchell/hlint) on the source dirs of `miso.yml`, with ARGS; it reads `.hlint.yaml` |
@@ -132,16 +135,23 @@ Output is colored on a terminal; set `NO_COLOR=1` to turn that off.
 With a MicroHs that has the browser runtime (target `browser_rts`), `miso
 dev` does not run emcc on a save of a `target: browser` program: mhs writes
 the program as combinators (`app.comb` next to `index.js` in `public/`, about
-3s), and a runtime built once with emcc runs it.  The runtime is built for the
-program's foreign imports and its C and JavaScript files (`c-sources`,
-`js-sources`, include files) with their options, and kept in `$MISO_HOME/rts`
-for later builds with the same ones; a new `foreign import`, or an edit to one
-of those files, builds another one, once.
+3s), and a runtime built once with emcc runs it.  The runtime has the foreign
+imports of every package of the project (miso, base, the dependencies), and is
+kept in `$MISO_HOME/rts` for later builds with the same packages.  A program
+with a `foreign import` or C or JavaScript files (`c-sources`, `js-sources`,
+include files) of its own has a runtime built for those instead; a new
+`foreign import` it uses, or an edit to one of those files, builds another
+one, once.  A `target: lynx` program is built
+the same way for `miso dev`: the combinators and the runtime are two files
+that Lynx's bundler puts in the bundle (`.miso/lynx/comb.js` and `rts.js`),
+and a save changes only the first.
 
 `miso dev` and `miso serve` use a small server in the binary
 (`cbits/serve.c`), on 127.0.0.1.  In dev mode HTML pages get a script that
 polls the server and reloads them when a build succeeds; a failed build
-keeps the last one.
+keeps the last one.  A `lynx` program is served by Lynx's own dev server
+instead (`rspeedy dev`, on the network, so that a phone reaches it), which
+`miso dev` runs and stops.
 
 ## miso.yml
 
