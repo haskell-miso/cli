@@ -24,6 +24,7 @@ that is not installed is left out.  Environment:
   BENCH_MHSSRC, BENCH_MCABALSRC   checkouts to use instead of downloading
   BENCH_TARBALL                   a release tarball to use instead
   BENCH_FTLC                      an ftlc to use instead ("" for none)
+  BENCH_CCS                       the compilers to measure (default "gcc clang ftlc")
   FTLC_VERSION, FTLC_SHA256       the FTLC release to download, and its sha256
 """
 import argparse, hashlib, json, os, re, resource, shutil, statistics, subprocess, sys, time
@@ -153,6 +154,48 @@ def ftlc():
     return exe
 
 
+# FTLC 0.4.26's C library has no mkstemps (a glibc and BSD function, not
+# POSIX), which MicroHs's runtime names temporary files with.  FTLC builds
+# a copy of the runtime that starts with this one.
+MKSTEMPS = r"""/* mkstemps, for a C library without it (scripts/bench-cc.py) */
+#include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+static int mkstemps(char *tmpl, int suffixlen)
+{
+  static const char cs[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  size_t len = strlen(tmpl);
+  if (suffixlen < 0 || len < 6 + (size_t)suffixlen) { errno = EINVAL; return -1; }
+  char *x = tmpl + len - suffixlen - 6;
+  unsigned long long seed = (unsigned long long)time(0) * 1000003ULL ^ (unsigned long long)getpid();
+  for (int attempt = 0; attempt < 100; attempt++) {
+    unsigned long long r = seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+    r >>= 16;
+    for (int i = 0; i < 6; i++) { x[i] = cs[r % 62]; r /= 62; }
+    int fd = open(tmpl, O_RDWR | O_CREAT | O_EXCL, 0600);
+    if (fd >= 0) return fd;
+    if (errno != EEXIST) return -1;
+  }
+  errno = EEXIST;
+  return -1;
+}
+"""
+
+
+def with_mkstemps(rts, name):
+    """A copy of a MicroHs runtime directory whose unix/extra.c defines mkstemps."""
+    copy = os.path.join(WORK, name)
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(rts, copy, ignore=shutil.ignore_patterns("*.o"))
+    extra = os.path.join(copy, "unix", "extra.c")
+    text = open(extra).read()
+    open(extra, "w").write(MKSTEMPS + text)
+    return copy
+
+
 def version(cc):
     for flag in ("--version", "version"):
         p = subprocess.run([cc, flag], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -196,16 +239,20 @@ def main():
 
     # name, compiler, flags, with the assembly evaluator
     variants = []
-    for cc in ("gcc", "clang"):
-        if shutil.which(cc):
-            variants += [(cc + " -O2", cc, ["-O2"], True), (cc + " -O3", cc, ["-O3"], True),
-                         (cc + " -O3, C evaluator", cc, ["-O3"], False)]
+    wanted = os.environ.get("BENCH_CCS", "gcc clang ftlc").split()
+    system = [cc for cc in ("gcc", "clang") if cc in wanted and shutil.which(cc)]
+    if "ftlc" not in wanted:
+        ftlc_exe = None
+    for cc in system:
+        variants += [(cc + " -O2", cc, ["-O2"], True), (cc + " -O3", cc, ["-O3"], True),
+                     (cc + " -O3, C evaluator", cc, ["-O3"], False)]
     if ftlc_exe:
         variants += [("ftlc (-O3 is its default), C evaluator", ftlc_exe, [], False)]
-    compilers = ["%s: %s" % (cc, version(shutil.which(cc))) for cc in ("gcc", "clang") if shutil.which(cc)]
+    compilers = ["%s: %s" % (cc, version(shutil.which(cc))) for cc in system]
     compilers.append("ftlc: " + (version(ftlc_exe) + " (release %s)" % FTLC_VERSION if ftlc_exe else "not available, left out"))
 
     md, notes = [], []
+    ftlc_needs_mkstemps = False
 
     # 1. Building the tool: the cc command of the Makefile's build/miso rule
     say("1. building the tool")
@@ -216,11 +263,17 @@ def main():
     rows = []
     for name, cc, flags, asm in (variants if "1" in args.parts or "2" in args.parts else []):
         exe = os.path.join(bins, re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"))
-        cmd = [cc] + flags + ["-w", "-I" + rts, "-I" + os.path.join(rts, "unix"), "-Icbits",
-                              os.path.join(rts, "main.c"), os.path.join(rts, "eval.c")]
-        cmd += [os.path.join(rts, "eval_asm.S")] if asm else ["-DWANT_ASM=0"]
-        cmd += ["build/miso.c", "cbits/serve.c", "-lm", "-pthread", "-o", exe]
-        ok, wall, cpu, out = measure(args.runs, cmd)
+        def command(rts):
+            cmd = [cc] + flags + ["-w", "-I" + rts, "-I" + os.path.join(rts, "unix"), "-Icbits",
+                                  os.path.join(rts, "main.c"), os.path.join(rts, "eval.c")]
+            cmd += [os.path.join(rts, "eval_asm.S")] if asm else ["-DWANT_ASM=0"]
+            return cmd + ["build/miso.c", "cbits/serve.c", "-lm", "-pthread", "-o", exe]
+        ok, wall, cpu, out = measure(args.runs, command(rts))
+        if not ok and cc == ftlc_exe:
+            # as it is FTLC stops at mkstemps: say so, and measure with one added
+            notes.append("As they are, the sources do not build with `%s`: %s" % (name, excerpt(out)))
+            ftlc_needs_mkstemps = True
+            ok, wall, cpu, out = measure(args.runs, command(with_mkstemps(rts, "rts-ftlc")))
         say("%s: %s" % (name, fmt(wall)))
         if ok:
             built[name] = exe
@@ -307,7 +360,7 @@ def main():
     shims = os.path.join(WORK, "shims")
     shutil.rmtree(shims, ignore_errors=True)
 
-    def shim(key, cc, c_evaluator):
+    def shim(key, cc, c_evaluator, runtime=None):
         # mhs's command names eval_asm.S, and eval.o (the runtime as the
         # release's compiler built it, with the assembly evaluator).  For the C
         # evaluator: no .S file, eval.c instead of eval.o, and -DWANT_ASM=0.
@@ -315,8 +368,10 @@ def main():
         os.makedirs(d)
         body = "#!/bin/bash\n"
         if c_evaluator:
+            # runtime: (the tool's runtime directory, a copy of it to compile instead)
+            swap = '  a="${a//"FROM"/"TO"}"\n'.replace("FROM", runtime[0]).replace("TO", runtime[1]) if runtime else ""
             body += ('args=()\nfor a in "$@"; do\n  case "$a" in\n    *.S) continue ;;\n    */eval.o) a="${a%.o}.c" ;;\n  esac\n'
-                     '  args+=("$a")\ndone\nexec "CC" -DWANT_ASM=0 "${args[@]}"\n').replace("CC", cc)
+                     + swap + '  args+=("$a")\ndone\nexec "CC" -DWANT_ASM=0 "${args[@]}"\n').replace("CC", cc)
         else:
             body += 'exec "%s" "$@"\n' % cc
         open(os.path.join(d, "cc"), "w").write(body)
@@ -324,11 +379,15 @@ def main():
         return d
 
     ccs = []
-    for cc in ("gcc", "clang"):
-        if shutil.which(cc):
-            ccs += [(cc, shim(cc, shutil.which(cc), False)), (cc + ", C evaluator", shim(cc + "-c", shutil.which(cc), True))]
+    for cc in system:
+        ccs += [(cc, shim(cc, shutil.which(cc), False)), (cc + ", C evaluator", shim(cc + "-c", shutil.which(cc), True))]
     if ftlc_exe:
-        ccs.append(("ftlc, C evaluator", shim("ftlc", ftlc_exe, True)))
+        # mhs names the runtime as bin/../mhs-VERSION/...; match from mhs-VERSION on
+        trts = subprocess.run(["find", tool, "-type", "d", "-path", "*/data/src/runtime"], stdout=subprocess.PIPE, text=True).stdout.split()
+        runtime = None
+        if ftlc_needs_mkstemps and trts:
+            runtime = (os.path.relpath(trts[0], tool), os.path.relpath(with_mkstemps(trts[0], "rts-ftlc-tool"), tool))
+        ccs.append(("ftlc, C evaluator", shim("ftlc", ftlc_exe, True, runtime)))
 
     def clean_proj():
         for d in (".miso", ".mhscache", "dist", ".miso-build.log"):
@@ -369,6 +428,9 @@ def main():
             "Medians of %d runs (5 for the type check) on %s, %d cores. Ratios are against gcc (-O2 in the first two tables), so under 1x is faster. "
             "FTLC does not compile assembly, so it cannot build MicroHs's assembly evaluator (`eval_asm.S`) and gets the C one (`-DWANT_ASM=0`); "
             "the \"C evaluator\" rows give gcc and clang the same." % (args.runs, cpu or "an unknown CPU", os.cpu_count()), ""]
+    if ftlc_needs_mkstemps:
+        head[-2] += (" FTLC's C library also has no `mkstemps`, which the runtime calls, so as they are the sources do not build with it: "
+                     "its rows are with a 20-line `mkstemps` added to a copy of the runtime (`unix/extra.c`).")
     head += ["- " + c for c in compilers] + [""]
     tail = ([""] + ["### Failures", ""] + ["- " + n for n in notes]) if notes else []
     text = "\n".join(head + md + tail) + "\n"
