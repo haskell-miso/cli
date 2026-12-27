@@ -25,7 +25,7 @@ jobs:
       - name: Measure
         run: |
           set -o pipefail
-          BENCH_CCS=ftlc python3 scripts/bench-cc.py --runs 1 --out results.md 2>&1 | tee bench.log
+          python3 scripts/bench-cc.py --out results.md 2>&1 | tee bench.log
       # The results as the job's summary, and as an annotation on the run
       - name: Report
         if: always()
