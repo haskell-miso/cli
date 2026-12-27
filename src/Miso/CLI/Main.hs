@@ -131,7 +131,7 @@ commands =
     , ("build [NAME...]", "build the project of miso.yml (or the programs named)")
     , ("run [NAME] [ARGS]", "build and run a program (target: native)")
     , ("test [NAME...] [-- ARGS]", "build and run the tests (or those named)")
-    , ("dev [NAME] [--port N]", "serve a program, rebuild on changes, and reload the page")
+    , ("dev [NAME] [--port N]", "serve a program, rebuild on changes, and reload the page (or a Lynx program's app, in Lynx Explorer)")
     , ("serve [--port N]", "serve public/")
     , ("watch [NAME]", "type check on every change, and show the first error")
     , ("lint [ARGS]", "run hlint on the project's sources (.hlint.yaml configures it)")
@@ -260,7 +260,7 @@ runProgram as cfg = do
            e : _ -> pure (e, as)
            [] | null (cfgExecutables cfg) -> failWith (noProgram cfg "nothing to run")
               | otherwise -> failWith "miso run runs native programs; use miso dev or miso serve for a browser target"
-  when (isLynx exe) $ failWith (exeName exe ++ " is a Lynx program; miso run runs native programs (miso build makes its bundle)")
+  when (isLynx exe) $ failWith (exeName exe ++ " is a Lynx program; miso run runs native programs (miso build makes its bundle, and miso dev serves it for Lynx Explorer)")
   unless (isNative exe) $ failWith (exeName exe ++ " is for a browser; miso run runs native programs (miso dev serves it)")
   installDeps cfg
   out <- buildProgram False cfg exe

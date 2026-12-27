@@ -3,6 +3,7 @@
 module Miso.CLI.Color
   ( Color (..)
   , colored
+  , useColor
   , info
   , step
   , success
@@ -21,7 +22,7 @@ import System.IO (hFlush, hPutStrLn, stderr, stdout)
 -- The library's hIsTerminalDevice is not reliable on every target, so ask libc.
 foreign import ccall "isatty" c_isatty :: CInt -> IO CInt
 
-data Color = Red | Green | Yellow | Blue | Magenta | Cyan | Bold | Dim
+data Color = Red | Green | Yellow | Blue | Magenta | Cyan | Bold | Dim | Black | OnWhite
 
 code :: Color -> String
 code c =
@@ -34,6 +35,8 @@ code c =
     Cyan    -> "36"
     Bold    -> "1"
     Dim     -> "2"
+    Black   -> "30"
+    OnWhite -> "47"
 
 -- | Is stdout a terminal (for animations)?
 isTerminal :: IO Bool
@@ -43,13 +46,19 @@ isTerminal = (/= 0) <$> c_isatty 1
 isInputTerminal :: IO Bool
 isInputTerminal = (/= 0) <$> c_isatty 0
 
+-- | Are colors used on the file descriptor: is it a terminal, without NO_COLOR?
+useColor :: CInt -> IO Bool
+useColor fd = do
+  tty <- (/= 0) <$> c_isatty fd
+  noColor <- maybe False (not . null) <$> lookupEnv "NO_COLOR"
+  pure (tty && not noColor)
+
 -- | Wrap a string in the color, if the file descriptor is a terminal.
 colored :: CInt -> [Color] -> String -> IO String
 colored fd cs s = do
-  tty <- (/= 0) <$> c_isatty fd
-  noColor <- maybe False (not . null) <$> lookupEnv "NO_COLOR"
+  use <- useColor fd
   pure $
-    if tty && not noColor && not (null cs)
+    if use && not (null cs)
       then "\ESC[" ++ foldr1 (\a b -> a ++ ";" ++ b) (map code cs) ++ "m" ++ s ++ "\ESC[0m"
       else s
 

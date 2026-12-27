@@ -159,7 +159,7 @@ case "$page" in *served*) ;; *) fail "miso serve did not serve the page: $page" 
 # dev and docs need emcc, and are for browser programs and libraries
 # (scripts/template-test.sh and docs-test.sh, with emcc): here, their errors
 if miso dev > dev.log 2>&1; then fail "miso dev served a native program" dev.log; fi
-grep -q 'miso dev is for browser targets' dev.log || fail "no error for miso dev of a native program" dev.log
+grep -q 'miso dev is for browser and Lynx targets' dev.log || fail "no error for miso dev of a native program" dev.log
 if miso docs > docs.log 2>&1; then fail "miso docs documented a project with no library" docs.log; fi
 grep -q 'has no library to document' docs.log || fail "no error for miso docs without a library" docs.log
 # lint: hlint where it is installed, and an error where it is not
