@@ -8,7 +8,7 @@ import System.IO (hFlush, stdout)
 import Data.List (isPrefixOf)
 import Foreign.C.String (CString, withCAString)
 import Foreign.C.Types (CInt (..), CLong (..))
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, removeFile)
 
 import Miso.CLI.Build
 import Miso.CLI.Color
@@ -80,7 +80,7 @@ dev mport mname cfg = do
     let web = webDir cfg exe
     createDirectoryIfMissing True web
     start "public" (drop (length "public/") (web ++ "/")) mport True
-    _ <- devBuild (c_poll 100) "page" cfg exe
+    _ <- devBuild (c_poll 100) (", reloading the page", " (the page keeps the last build)") cfg exe
     info ("Watching " ++ unwords (watched cfg exe) ++ " for changes")
     snap <- snapshot cfg exe
     loop exe snap
@@ -92,7 +92,7 @@ dev mport mname cfg = do
         then loop exe old
         else do
           info ("Changed: " ++ unwords (take 3 (changed old new)))
-          _ <- devBuild (c_poll 100) "page" cfg exe
+          _ <- devBuild (c_poll 100) (", reloading the page", " (the page keeps the last build)") cfg exe
           -- what the build changed (public/ is not watched) does not count
           snapshot cfg exe >>= loop exe
 
@@ -113,11 +113,16 @@ devLynx mport cfg exe = do
   build Nothing
   where
     build server = do
-      ok <- devBuild (threadDelay 100000) "app" cfg exe
+      -- before the build: a save while it runs is built after it
+      snap <- snapshot cfg exe
+      ok <- devBuild (threadDelay 100000) (lynxSays server) cfg exe
       server' <- case server of
         Nothing | ok -> Just <$> rspeedyDev
         _ -> pure server
-      snapshot cfg exe >>= wait server'
+      wait server' snap
+    -- there is an app to reload, and to keep, once rspeedy dev serves one
+    lynxSays Nothing = ("", "")
+    lynxSays (Just _) = (": rspeedy dev bundles it, and reloads the app", " (the app keeps the last build)")
     wait server old = do
       threadDelay 300000
       stopped <- maybe (pure False) (fmap (>= 0) . c_childDone) server
@@ -145,6 +150,10 @@ rspeedyConfig = ".miso/lynx/dev.config.mjs"
 rspeedyDev :: IO CLong
 rspeedyDev = do
   writeFile rspeedyLog ""
+  -- rspeedy dev writes its bundle over miso build's, whose sha256 this is
+  let sha = "dist/main.lynx.bundle.sha256"
+  stale <- doesFileExist sha
+  when stale $ removeFile sha
   writeFile rspeedyConfig $ unlines
     [ "import config from '../../lynx.config.mjs';"
     , "export default { ...config, output: { ...config.output, sourceMap: false } };"
@@ -154,9 +163,9 @@ rspeedyDev = do
       url n = do
         threadDelay 200000
         out <- readFile' rspeedyLog
-        case [ w | w <- words out, "http" `isPrefixOf` w, ".lynx.bundle" `isSuffixOf'` w ] of
-          u : _ -> pure u
-          [] -> do
+        case bundleUrl out of
+          Just u -> pure u
+          Nothing -> do
             r <- c_childDone pid
             when (r >= 0 || n > 300) $ putStr out >> failWith "rspeedy dev did not start"
             url (n + 1)
@@ -164,30 +173,46 @@ rspeedyDev = do
   shown <- colored 1 [Bold, Cyan] u
   tty <- isTerminal
   colors <- useColor 1
-  case qrCode (not colors) u of
-    Just code | tty -> mapM (colored 1 [Black, OnWhite]) code >>= putStr . unlines
-    _ -> pure ()
-  success ("Serving the bundle at " ++ shown ++ ": scan the code with Lynx Explorer, or enter the URL in it (Ctrl-C to stop)")
+  scan <- case qrCode (not colors) u of
+    Just code | tty -> do
+      mapM (colored 1 [Black, OnWhite]) code >>= putStr . unlines
+      pure "scan the code with Lynx Explorer, or enter the URL in it"
+    _ -> pure "enter the URL in Lynx Explorer"
+  success ("Serving the bundle at " ++ shown ++ ": " ++ scan ++ " (Ctrl-C to stop)")
   step "Lynx Explorer reloads the app on a save with Lynx DevTool on (Settings, DevTool Switches; off at first)"
   pure pid
+
+-- | The URL of the bundle in what rspeedy dev has printed: from http to
+-- .lynx.bundle, without what is around it (colors, a query).
+bundleUrl :: String -> Maybe String
+bundleUrl s
+  | null s = Nothing
+  | "http" `isPrefixOf` s, Just u <- upTo "" (takeWhile (> ' ') s) = Just u
+  | otherwise = bundleUrl (drop 1 s)
+  where
+    end = ".lynx.bundle"
+    upTo acc r
+      | end `isPrefixOf` r = Just (reverse acc ++ end)
+      | otherwise = case r of { [] -> Nothing; c : r' -> upTo (c : acc) r' }
 
 -- | Build in the background (tick waits about 100 ms: the browser's server
 -- serves meanwhile), showing the build as it runs (Miso.CLI.Progress).  The
 -- log is shown when the build fails.  Reload the pages when it works (a
--- Lynx app is reloaded by rspeedy dev, when it has bundled the build).  Did
--- it work?
-devBuild :: IO () -> String -> Config -> Executable -> IO Bool
-devBuild tick what cfg exe = do
+-- Lynx app is reloaded by rspeedy dev, when it has bundled the build).
+-- The two strings end the message of a build that worked, and of one
+-- that failed.  Did it work?
+devBuild :: IO () -> (String, String) -> Config -> Executable -> IO Bool
+devBuild tick (reloads, keeps) cfg exe = do
   me <- self
   (r, took) <- logged tick ("Building " ++ exeName exe) buildLog
                  (quote me ++ " build --dev " ++ quote (exeName exe))
   if r == 0
     then do
       c_reload
-      success ("Built " ++ exeName exe ++ " in " ++ took ++ ", reloading the " ++ what)
+      success ("Built " ++ exeName exe ++ " in " ++ took ++ reloads)
     else do
       showLog buildLog
-      warn ("the build failed (" ++ took ++ "); fix it and save, and miso dev builds again (the " ++ what ++ " keeps the last build)")
+      warn ("the build failed (" ++ took ++ "); fix it and save, and miso dev builds again" ++ keeps)
   pure (r == 0)
 
 -- | What dev watches: the program's sources (and the library's), its

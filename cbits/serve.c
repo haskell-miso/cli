@@ -338,6 +338,8 @@ long miso_spawn_server(const char *cmd) {
     signal(SIGINT, stop_server_and_quit);
     signal(SIGTERM, stop_server_and_quit);
     signal(SIGHUP, stop_server_and_quit);
+    signal(SIGQUIT, stop_server_and_quit);
+    signal(SIGPIPE, stop_server_and_quit);
   }
   return (long)pid;
 }
