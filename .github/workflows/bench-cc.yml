@@ -1,0 +1,53 @@
+# Compare C compilers for miso: gcc and clang against FTLC
+# (https://rysana.com/ftlc), with scripts/bench-cc.py.  It measures building
+# the tool, running the tool each compiler built, and a native project.
+# The results are the job's summary (and its bench-cc artifact).
+#
+# Run by hand (Actions > bench-cc > Run workflow), and on pushes to the
+# bench-ftlc branch.  It downloads the FTLC release pinned in the script,
+# checked against its sha256, and runs it on this repository's sources.
+name: bench-cc
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [bench-ftlc]
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Measure
+        run: |
+          set -o pipefail
+          python3 scripts/bench-cc.py --out results.md 2>&1 | tee bench.log
+      # The results as the job's summary, and as an annotation on the run
+      - name: Report
+        if: always()
+        run: |
+          annotate() { # LEVEL FILE
+            msg=$(cat "$2")
+            msg=${msg//'%'/'%25'}
+            msg=${msg//$'\r'/'%0D'}
+            msg=${msg//$'\n'/'%0A'}
+            echo "::$1 title=bench-cc::${msg}"
+          }
+          if [ -f results.md ]; then
+            cat results.md >> "$GITHUB_STEP_SUMMARY"
+            annotate notice results.md
+          else
+            tail -n 40 bench.log > tail.log
+            annotate error tail.log
+          fi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: bench-cc
+          path: |
+            results.md
+            bench.log
